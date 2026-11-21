@@ -18,7 +18,9 @@
 
 - typecheck 三份全清、`npm test` 222 文件 / 3435 例全绿、build 成功；hotfix 基线（`origin/main` + 本枚）同验。上线回读线上资产 `index-CXnEKRfz.js` 与本地一致、版本串 `6.88.3`、`/api/health` 200。
 
-## [v6.88.2] · B4 关窗并发围栏与恢复 parity：段级租约围栏 + 让位零写入 + 洞校验（2026-11-21，本地未 push）
+## [v6.88.2] · B4 关窗并发围栏与恢复 parity：段级租约围栏 + 让位零写入 + 洞校验（2026-11-21，已上线 Version 404f404e）
+
+**上线**：2026-11-21 与 v6.88.1 一起 push（`40bcbe5..26654f0`，merge 提交 `26654f0`）；push 前先 apply `0097_window_close_notifications.sql`（3 commands，`window_close_runs`/`steps`/`notifications` 三表确认存在）。CF 自动部署 Version **`404f404e-1be9-4141-9ab7-a0f1805d9f51`**（2026-11-21T14:57:06Z）；生产回读 `/api/health`、`/api/players?limit=1`、`/api/market/listings`、`/api/clubs`、`/api/squads` 全 200，线上入口 `assets/index-CqlCVxuX.js` 与本地 build 逐字一致。
 
 **Fixed**
 
@@ -44,7 +46,9 @@
 - 终验（订正轮亲跑）：`npm run typecheck` 三份 EXIT=0；`npm test` **222 文件 / 3435 例全绿**（TC-ROUTE-07 已绿，施工轮 deferred 结清；对施工轮口径 221 文件 / 3431 passed + 1 failed：+1 文件 / +3 例为 v6.88.3 `tests/build-target.test.ts` 叠入，passed +4 = 新例 3 + 复绿 1）；`npm run build` 成功（入口 `index-CqlCVxuX.js` 762.69 kB / gzip 239.75 kB）。
 - 测试计划同步：§7.2 全量记录订正为 222/3435 并补 TC-ROUTE-07 / build 两行实测、§7.5 两项 deferred 销项、新增 §7.6 评审与 findings 处置。
 
-## [v6.88.1] · 关窗通知 outbox 化：三段落库 + post_close 统一投递 + 管理端状态与重投（2026-11-21）
+## [v6.88.1] · 关窗通知 outbox 化：三段落库 + post_close 统一投递 + 管理端状态与重投（2026-11-21，已上线 Version 404f404e）
+
+**上线**：2026-11-21 与 v6.88.2 一起 push（`40bcbe5..26654f0`）；push 前已 apply `0097_window_close_notifications.sql`。部署 Version **`404f404e`**；生产回读 5 端点全 200，线上入口 `assets/index-CqlCVxuX.js` 与本地一致。
 
 **Added**
 

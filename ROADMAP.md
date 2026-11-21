@@ -148,7 +148,9 @@
 
 ---
 
-## v6.88.1 · 关窗通知 outbox 化：三段落库 + post_close 统一投递 + 管理端状态与重投（2026-11-21）
+## v6.88.1 · 关窗通知 outbox 化：三段落库 + post_close 统一投递 + 管理端状态与重投（2026-11-21，已上线 Version 404f404e）
+
+**上线**：2026-11-21 与 v6.88.2 一起 push（`40bcbe5..26654f0`，merge `26654f0`）；push 前先 apply `0097`。部署 Version `404f404e-1be9-4141-9ab7-a0f1805d9f51`（2026-11-21T14:57:06Z）；回读 5 端点全 200，线上入口 `assets/index-CqlCVxuX.js` 与本地构建逐字一致。
 
 **缘起**：v6.88.0 B2 的 post_close 段把三类关窗通知（promotion_forced / home 段四模板 naming_* / squad_audit_failed）在 finalize 之后**直发**——崩在「段 done 与 post_close 之间」或 resume 跳过已 done 段时通知永久丢失（B2 自认注释原文「resume 跳过段的产出……数据不可得（B4 恢复范围）」）；且 `notifications.payload` 只落 `{text,...}` 渲染文本、查不到 season/windowSeq，squad_audit_failed 的 LIKE 查重恒不命中。B3 按施工表把三类通知改 **outbox 化**；测试计划 `docs/test-plans/v6.88.1-window-close-b3.md`（qa-test-planner，评审版 2/3），本地提交三枚 `a595c62`（主施工）→ `8e40a26` → `1f11b7e`（评审修复）。
 
@@ -178,7 +180,9 @@
 
 ---
 
-## v6.88.2 · B4 关窗并发围栏与恢复 parity：段级租约围栏 + 让位零写入 + 洞校验（2026-11-21，本地未 push）
+## v6.88.2 · B4 关窗并发围栏与恢复 parity：段级租约围栏 + 让位零写入 + 洞校验（2026-11-21，已上线 Version 404f404e）
+
+**上线**：2026-11-21 与 v6.88.1 一起 push（`40bcbe5..26654f0`）；push 前先 apply `0097`（3 commands，三表确认存在）。部署 Version `404f404e-1be9-4141-9ab7-a0f1805d9f51`；回读 5 端点全 200，线上入口与本地 `index-CqlCVxuX.js` 逐字一致。
 
 **缘起**：v6.88.0 B2 的七段阶段机留下两个并发/恢复缺口——① 租约只在开始时 acquire（TTL 5 分钟），关窗跑得久或卡住时对手须等 TTL 过期才能接管，接管交错下旧持有者仍可把已 done 段覆写（attempt 虚增 / summary_json 污染——summary 是 finalize 回读源）、旧持有者的失败收口会清新持有者租约并翻 run；② `nextPendingStep` 对「非前缀 done」的洞态 steps 静默跳段推进。B4 按施工表 F1–F7 落地围栏；测试计划 `docs/test-plans/v6.88.2-window-close-b4.md`（TC-B4-01…18 + M1…M6，§7 为施工轮执行记录）。
 
