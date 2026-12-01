@@ -22,7 +22,7 @@ const TOUR_SCHEMA = `
   CREATE TABLE entry (id INTEGER PRIMARY KEY, tournament_id INTEGER, team_id INTEGER, seed INTEGER);
   CREATE TABLE team (id INTEGER PRIMARY KEY, name TEXT);
   CREATE TABLE player (id INTEGER PRIMARY KEY, team_id INTEGER, name TEXT, number INTEGER);
-  CREATE TABLE match_event (id INTEGER PRIMARY KEY, match_id INTEGER, player_id INTEGER, assist_player_id INTEGER, type TEXT, minute INTEGER);
+  CREATE TABLE match_event (id INTEGER PRIMARY KEY, match_id INTEGER, entry_id INTEGER, player_id INTEGER, assist_player_id INTEGER, type TEXT, minute INTEGER);
   CREATE TABLE match (
     id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER,
     home_entry_id INTEGER, away_entry_id INTEGER,
@@ -111,11 +111,11 @@ function seedTour(fx: Fixture): void {
       VALUES (903, 60, 1, 1, 13, NULL, 0, 3, 'finished', 'home', '2026-07-05T21:00:00Z');
     INSERT INTO match (id, stage_id, round, slot, home_entry_id, away_entry_id, score_home, score_away, status, winner_entry_id, finished_at)
       VALUES (905, 60, 1, 2, 11, 12, 1, 0, 'finished', 11, '2026-07-06T21:00:00Z');
-    INSERT INTO match_event (match_id, player_id, assist_player_id, type, minute) VALUES
-      (900, 101, NULL, 'goal', 10), (900, 101, 103, 'goal', 30), (900, 201, NULL, 'goal', 40),
-      (900, 203, NULL, 'goal', 50), (900, 301, NULL, 'goal', 60),
-      (901, 101, NULL, 'goal', 15), (901, 102, NULL, 'yellow', 70),
-      (905, 201, NULL, 'goal', 25);
+    INSERT INTO match_event (match_id, entry_id, player_id, assist_player_id, type, minute) VALUES
+      (900, 11, 101, NULL, 'goal', 10), (900, 11, 101, 103, 'goal', 30), (900, 12, 201, NULL, 'goal', 40),
+      (900, 12, 203, NULL, 'goal', 50), (900, 13, 301, NULL, 'goal', 60),
+      (901, 11, 101, NULL, 'goal', 15), (901, 11, 102, NULL, 'yellow', 70),
+      (905, 12, 201, NULL, 'goal', 25);
   `);
 }
 
@@ -311,8 +311,8 @@ describe('赛果确认钩子：自动 XP（§15 假设 20-22）', () => {
       INSERT INTO player (id, team_id, name, number) VALUES (401, 4, 'CPU前锋', 9);
       INSERT INTO match (id, stage_id, round, slot, home_entry_id, away_entry_id, score_home, score_away, status, winner_entry_id, finished_at)
         VALUES (906, 50, 3, 1, 11, 14, 1, 2, 'finished', 14, '2026-07-10T21:00:00Z');
-      INSERT INTO match_event (match_id, player_id, assist_player_id, type, minute) VALUES
-        (906, 101, NULL, 'goal', 20), (906, 401, NULL, 'goal', 30), (906, 401, NULL, 'goal', 35);
+      INSERT INTO match_event (match_id, entry_id, player_id, assist_player_id, type, minute) VALUES
+        (906, 11, 101, NULL, 'goal', 20), (906, 14, 401, NULL, 'goal', 30), (906, 14, 401, NULL, 'goal', 35);
     `);
 
     const res = await post('/api/admin/results/906/confirm', {}, 'tok-admin', fx.env);

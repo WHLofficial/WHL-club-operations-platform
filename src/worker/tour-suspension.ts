@@ -187,9 +187,8 @@ async function loadTeamDiscipline(
        JOIN match m ON m.id = me.match_id
        JOIN stage s ON s.id = m.stage_id
        JOIN entry e ON e.id = me.entry_id
-       JOIN player p ON p.id = me.player_id
        WHERE s.tournament_id = ? AND me.player_id IS NOT NULL
-         AND me.type IN ('yellow', 'red', 'red_2y') AND p.team_id = ?
+         AND me.type IN ('yellow', 'red', 'red_2y') AND e.team_id = ?
        ORDER BY me.id`,
       )
       .bind(tournamentId, teamId)

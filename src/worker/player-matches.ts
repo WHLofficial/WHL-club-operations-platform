@@ -87,11 +87,15 @@ export async function loadPlayerMatches(env: Env, ref: number): Promise<PlayerMa
 
   const fcId = player.fc_id;
   if (fcId !== null) {
-    // 该球员在赛事系统的注册队：club 映射可能缺行（未建档/CPU 队），这一条保证「他在哪支队」总能问到
-    const tourPlayer = await env.TOUR_DB.prepare('SELECT team_id FROM player WHERE id = ?')
+    // 该球员在赛事系统的注册队：club 映射可能缺行（未建档/CPU 队），这一条保证「他在哪支队」总能问到。
+    // 赛事库的 player 表已不再存 team_id（归属在 player_team_history），查历史表里仍在队的行。
+    const tourTeams = await env.TOUR_DB
+      .prepare('SELECT team_id FROM player_team_history WHERE player_id = ? AND left_at IS NULL')
       .bind(fcId)
-      .first<{ team_id: number | null }>();
-    if (tourPlayer?.team_id) myTeamIds.add(tourPlayer.team_id);
+      .all<{ team_id: number | null }>();
+    for (const r of tourTeams.results) {
+      if (r.team_id) myTeamIds.add(r.team_id);
+    }
 
     // ② 赛事事件：本人事件与助攻（assist_player_id）各算命中；用 entry 落队号判主客
     const eventRows = await env.TOUR_DB.prepare(

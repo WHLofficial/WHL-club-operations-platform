@@ -286,7 +286,11 @@ const TOUR_SCHEMA = `
   CREATE TABLE tournament (id INTEGER PRIMARY KEY, name TEXT, status TEXT);
   CREATE TABLE entry (id INTEGER PRIMARY KEY, tournament_id INTEGER, team_id INTEGER, seed INTEGER);
   CREATE TABLE team (id INTEGER PRIMARY KEY, name TEXT);
-  CREATE TABLE player (id INTEGER PRIMARY KEY, team_id INTEGER, name TEXT, number INTEGER);
+  CREATE TABLE player (id INTEGER PRIMARY KEY, name TEXT, number TEXT);
+  CREATE TABLE player_team_history (
+    id INTEGER PRIMARY KEY, player_id INTEGER, team_id INTEGER,
+    joined_at TEXT, left_at TEXT, source TEXT, created_at TEXT
+  );
   CREATE TABLE match (
     id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER, leg INTEGER DEFAULT 1,
     home_entry_id INTEGER, away_entry_id INTEGER, status TEXT DEFAULT 'finished', walkover_side TEXT DEFAULT ''
@@ -338,7 +342,9 @@ function seedPlatform(fx: Fixture): void {
     INSERT INTO tournament (id, name, status) VALUES (5, '第九赛季联赛', 'running');
     INSERT INTO entry (id, tournament_id, team_id, seed) VALUES (1, 5, 501, 1), (2, 5, 502, 2);
     INSERT INTO team (id, name) VALUES (501, '海港联'), (502, '北岸城');
-    INSERT INTO player (id, team_id, name, number) VALUES (101, 501, '林岸', 1);
+    INSERT INTO player (id, name, number) VALUES (101, '林岸', '1');
+    INSERT INTO player_team_history (player_id, team_id, joined_at, left_at, source) VALUES
+      (101, 501, '2026-08-01T00:00:00.000Z', NULL, 'seed');
   `);
 }
 

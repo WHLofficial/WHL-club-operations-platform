@@ -21,7 +21,7 @@ const TOUR_SCHEMA = `
   CREATE TABLE entry (id INTEGER PRIMARY KEY, tournament_id INTEGER, team_id INTEGER, seed INTEGER);
   CREATE TABLE team (id INTEGER PRIMARY KEY, name TEXT);
   CREATE TABLE player (id INTEGER PRIMARY KEY, team_id INTEGER, name TEXT, number INTEGER);
-  CREATE TABLE match_event (id INTEGER PRIMARY KEY, match_id INTEGER, player_id INTEGER, assist_player_id INTEGER, type TEXT, minute INTEGER);
+  CREATE TABLE match_event (id INTEGER PRIMARY KEY, match_id INTEGER, entry_id INTEGER, player_id INTEGER, assist_player_id INTEGER, type TEXT, minute INTEGER);
   CREATE TABLE match (
     id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER,
     home_entry_id INTEGER, away_entry_id INTEGER,
@@ -343,7 +343,7 @@ describe('赛果自动确认（v2.7.0）：cron 扫完赛场次 + 异常标人�
     // 赛事系统存完整人名（`Erling Haaland`），平台存 FC26 官方缩写名（`E. Haaland`）——
     // 按姓名等值匹配必然解不开，只有 fc_id（tour 的 player.id = 本库 players.fc_id）能认人
     fx.tour.exec(`INSERT INTO player (id, team_id, name) VALUES (21, 2, 'Erling Haaland');
-      INSERT INTO match_event (id, match_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 21, NULL, 'goal', 10)`);
+      INSERT INTO match_event (id, match_id, entry_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 12, 21, NULL, 'goal', 10)`);
     fx.sqlite.exec(`
       INSERT INTO clubs (id, name, league_tier, status) VALUES (2, '曼城', 'premier', 'active');
       INSERT INTO players (id, uid, name, fc_id, club_id, position, age, ca, pa, market_value, status)
@@ -366,7 +366,7 @@ describe('赛果自动确认（v2.7.0）：cron 扫完赛场次 + 异常标人�
     await bindTournament5(fx);
     // 900 有进球事件，但平台侧还没有俱乐部/球员可解析
     fx.tour.exec(`INSERT INTO player (id, team_id, name) VALUES (21, 2, '哈兰德');
-      INSERT INTO match_event (id, match_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 21, NULL, 'goal', 10)`);
+      INSERT INTO match_event (id, match_id, entry_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 12, 21, NULL, 'goal', 10)`);
 
     const out = await autoConfirmResults(fx.env);
     expect(out).toEqual({ skipped: false, confirmed: 2, flagged: 1, failed: 0 });
@@ -400,7 +400,7 @@ describe('赛果自动确认（v2.7.0）：cron 扫完赛场次 + 异常标人�
     await bindTournament5(fx);
     // 900 有进球事件，但平台侧还没有俱乐部/球员可解析 ⇒ 确认那刻标人工
     fx.tour.exec(`INSERT INTO player (id, team_id, name) VALUES (21, 2, '哈兰德');
-      INSERT INTO match_event (id, match_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 21, NULL, 'goal', 10)`);
+      INSERT INTO match_event (id, match_id, entry_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 12, 21, NULL, 'goal', 10)`);
     expect(await autoConfirmResults(fx.env)).toEqual({ skipped: false, confirmed: 2, flagged: 1, failed: 0 });
 
     // 数据补齐（fc_id 关联落值后姓名也认得到）⇒ 下一跳自动收敛，不用人工点重放
@@ -431,7 +431,7 @@ describe('赛果自动确认（v2.7.0）：cron 扫完赛场次 + 异常标人�
     seedTournament(fx);
     await bindTournament5(fx);
     fx.tour.exec(`INSERT INTO player (id, team_id, name) VALUES (21, 2, '哈兰德');
-      INSERT INTO match_event (id, match_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 21, NULL, 'goal', 10)`);
+      INSERT INTO match_event (id, match_id, entry_id, player_id, assist_player_id, type, minute) VALUES (1, 900, 12, 21, NULL, 'goal', 10)`);
     await autoConfirmResults(fx.env);
     const noteOf = () =>
       sqlGet<{ review_note: string | null }>(fx.sqlite, 'SELECT review_note FROM result_confirmations WHERE match_id = 900')?.review_note ?? '';

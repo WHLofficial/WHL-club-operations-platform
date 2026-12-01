@@ -35,7 +35,11 @@ const TOUR_SCHEMA = `
   CREATE TABLE stage (id INTEGER PRIMARY KEY, tournament_id INTEGER, kind TEXT, sort_order INTEGER, name TEXT, config_json TEXT DEFAULT '{}');
   CREATE TABLE entry (id INTEGER PRIMARY KEY, tournament_id INTEGER, team_id INTEGER, seed INTEGER);
   CREATE TABLE team (id INTEGER PRIMARY KEY, name TEXT);
-  CREATE TABLE player (id INTEGER PRIMARY KEY, team_id INTEGER, name TEXT, number INTEGER);
+  CREATE TABLE player (id INTEGER PRIMARY KEY, name TEXT, number TEXT);
+  CREATE TABLE player_team_history (
+    id INTEGER PRIMARY KEY, player_id INTEGER, team_id INTEGER,
+    joined_at TEXT, left_at TEXT, source TEXT, created_at TEXT
+  );
   CREATE TABLE match (
     id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER, leg INTEGER DEFAULT 1,
     home_entry_id INTEGER, away_entry_id INTEGER, status TEXT, note TEXT,
@@ -439,7 +443,10 @@ describe('NG-04 赛果确认钩子：非成长球员事件照记、granted 按�
       INSERT INTO stage (id, tournament_id, kind, sort_order, name, config_json) VALUES (1, 5, 'league', 1, '常规赛', '{}');
       INSERT INTO team (id, name) VALUES (501, '海港联'), (502, '北岸城');
       INSERT INTO entry (id, tournament_id, team_id, seed) VALUES (1, 5, 501, 1), (2, 5, 502, 2);
-      INSERT INTO player (id, team_id, name, number) VALUES (101, 501, 'K. Grow', 9), (102, 501, 'N. Stay', 10);
+      INSERT INTO player (id, name, number) VALUES (101, 'K. Grow', '9'), (102, 'N. Stay', '10');
+      INSERT INTO player_team_history (player_id, team_id, joined_at, left_at, source) VALUES
+        (101, 501, '2026-01-01T00:00:00.000Z', NULL, 'seed'),
+        (102, 501, '2026-01-01T00:00:00.000Z', NULL, 'seed');
       INSERT INTO match (id, stage_id, round, slot, leg, home_entry_id, away_entry_id, status, note, score_home, score_away, winner_entry_id, finished_at, walkover_side)
         VALUES (900, 1, 1, 1, 1, 1, 2, 'finished', NULL, 2, 1, 1, '2026-07-01T21:00:00Z', '');
       INSERT INTO match_event (match_id, entry_id, player_id, assist_player_id, type, minute, created_at) VALUES
@@ -498,7 +505,9 @@ describe('NG-04 赛果确认钩子：非成长球员事件照记、granted 按�
     seedConfirmMatch(fx);
     // 赛事库有位还没在平台建档的球员（999，避开既有 fc_id）进球 → 确认那一刻认不到，进 unresolved 标人工复核
     fx.tour.exec(`
-      INSERT INTO player (id, team_id, name, number) VALUES (999, 501, 'X. Late', 11);
+      INSERT INTO player (id, name, number) VALUES (999, 'X. Late', '11');
+      INSERT INTO player_team_history (player_id, team_id, joined_at, left_at, source) VALUES
+        (999, 501, '2026-01-01T00:00:00.000Z', NULL, 'seed');
       INSERT INTO match_event (match_id, entry_id, player_id, assist_player_id, type, minute, created_at)
         VALUES (900, 1, 999, NULL, 'goal', 80, '2026-07-01T21:00:00Z');
     `);
@@ -773,7 +782,9 @@ describe('NG-09 消费方：球员比赛 tab 与成长史仍读得到非成长�
       INSERT INTO tournament (id, name, status) VALUES (5, '第七赛季联赛', 'running');
       INSERT INTO team (id, name) VALUES (501, '海港联'), (502, '北岸城');
       INSERT INTO entry (id, tournament_id, team_id, seed) VALUES (1, 5, 501, 1), (2, 5, 502, 2);
-      INSERT INTO player (id, team_id, name, number) VALUES (102, 501, 'N. Stay', 10);
+      INSERT INTO player (id, name, number) VALUES (102, 'N. Stay', '10');
+      INSERT INTO player_team_history (player_id, team_id, joined_at, left_at, source) VALUES
+        (102, 501, '2026-01-01T00:00:00.000Z', NULL, 'seed');
     `);
     fx.auth.exec('INSERT INTO team (id, club_id, tour_team_id) VALUES (1, 1, 501);');
 

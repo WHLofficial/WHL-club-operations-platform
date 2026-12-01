@@ -596,13 +596,13 @@ async function recordAutoXpForMatch(
 
   const events = await env.TOUR_DB.prepare(
     `SELECT me.type, me.player_id, me.assist_player_id,
-            p.name AS player_name, p.team_id AS player_team_id, pt.name AS player_team_name,
-            ap.name AS assist_name, ap.team_id AS assist_team_id, apt.name AS assist_team_name
+            p.name AS player_name, e.team_id AS player_team_id, et.name AS player_team_name,
+            ap.name AS assist_name, e.team_id AS assist_team_id, et.name AS assist_team_name
      FROM match_event me
+     LEFT JOIN entry e ON e.id = me.entry_id
+     LEFT JOIN team et ON et.id = e.team_id
      LEFT JOIN player p ON p.id = me.player_id
-     LEFT JOIN team pt ON pt.id = p.team_id
      LEFT JOIN player ap ON ap.id = me.assist_player_id
-     LEFT JOIN team apt ON apt.id = ap.team_id
      WHERE me.match_id = ?`,
   )
     .bind(matchId)
