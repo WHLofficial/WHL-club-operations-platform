@@ -619,7 +619,7 @@ p 低于该球员档位阈值时文案附加「（报价过低，有谈崩风险
 
 P0：管理组用奖金模板手动记账（选赛事类型 → 自动算好待确认）；P1：绑定赛事赛果自动计算入账（资格赛/小组赛/淘汰赛状态由比赛系统 tournament→stage 结构判断）。
 
-**v1.4.0 实现状态（P1 已落地）**：config 键 `prize_table`（JSON，默认=上表原文）+ `worker/prizes.ts`。分界裁决（2026-09-16）：单场可定值的**逐场即时入账**（联赛胜平负/超级杯胜负/小组赛每胜平/淘汰赛晋级），随赛果确认钩子入俱乐部账；一次性项（入场奖金/资格赛止步保底/小组赛剩余池）走「赛事完结结算」按钮一次结清。tour 队 id → club_id 经 AUTH_DB 目录映射（`clubIdByTourTeam`），AUTH_DB 未配置不发奖金（回滚通道口径）；入账一律经 `ledgerMovement` 幂等闸，`ref_type='match_home'/'match_away'`、`ref_id=matchId`（同场重确认/重放不双发）；淘汰赛晋级按「赢下该场后所在轮的队伍数」推档（stage.config_json entry_count，8→7.5/4→10/2→12.5/1→champion+5，征程逐场各领各档）。
+**v1.4.0 实现状态（P1 已落地）**：config 键 `prize_table`（JSON，默认=上表原文）+ `worker/prizes.ts`。分界裁决（2026-09-16）：单场可定值的**逐场即时入账**（联赛胜平负/超级杯胜负/小组赛每胜平/淘汰赛晋级），随赛果确认钩子入俱乐部账；一次性项（入场奖金/资格赛止步保底/小组赛剩余池）走「赛事完结结算」按钮一次结清。tour 队 id → club_id 经 AUTH_DB 目录映射（`clubIdByTourTeam`），AUTH_DB 未配置不发奖金（回滚通道口径）；入账一律经 `ledgerMovement` 幂等闸，`ref_type='match_home'/'match_away'`、`ref_id=matchId`（同场重确认/重放不双发）；淘汰赛晋级按「赢下该轮后剩余队伍数」推档（8→7.5/4→10/2→12.5/1→champion+5，征程逐轮各领各档）；**两回合制只在两腿都完赛、确认第二回合时按总比分发一次**（用户裁定 2026-12-04「两回合晋级才发奖金，首回合没关系」，总分平看第二回合点球，与比赛系统 `buildAdvanceStmts` 的 `slotWinner` 同口径；档位由首轮组数（×2 = 参赛队数）与该轮位置算出，不再依赖 `stage.config_json`）。
 
 **赛事完结结算**：`POST /api/admin/season-bindings/:id/stage-settle`（`settleTournamentStage`）。按绑定 competition_type 发：联赛=每参赛队入场奖金；qualifying=确认赛果里输过至少一场的队各得保底（假设 29）；champions_cup=仅当有过小组赛确认赛果时，剩余池=200−已即时发放（胜 7/平 2.5）按胜场占比分；super_cup 无一次性项只盖结算戳。幂等闸=`season_tournaments.stage_settled_at`（UPDATE NULL→now 原子闸，闸 0 行=并发重复，409）。
 

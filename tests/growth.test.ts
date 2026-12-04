@@ -24,7 +24,7 @@ const TOUR_SCHEMA = `
   CREATE TABLE player (id INTEGER PRIMARY KEY, team_id INTEGER, name TEXT, number INTEGER);
   CREATE TABLE match_event (id INTEGER PRIMARY KEY, match_id INTEGER, entry_id INTEGER, player_id INTEGER, assist_player_id INTEGER, type TEXT, minute INTEGER);
   CREATE TABLE match (
-    id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER,
+    id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER, leg INTEGER, note TEXT,
     home_entry_id INTEGER, away_entry_id INTEGER,
     score_home INTEGER, score_away INTEGER, pen_home INTEGER, pen_away INTEGER,
     status TEXT, winner_entry_id INTEGER, finished_at TEXT, walkover_side TEXT DEFAULT ''

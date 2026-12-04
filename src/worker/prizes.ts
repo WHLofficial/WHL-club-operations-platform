@@ -20,6 +20,28 @@ export interface PrizeTable {
   super_cup: { win: number; loss: number };
 }
 
+/** 淘汰赛一组的单场（两回合 = leg1/leg2 两条；单场决赛 = 一条）。字段与 TOUR_DB 原值一致。 */
+export interface KoTieLeg {
+  matchId: number;
+  leg: number | null;
+  status: string | null;
+  homeTeamId: number | null;
+  awayTeamId: number | null;
+  scoreHome: number | null;
+  scoreAway: number | null;
+  penHome: number | null;
+  penAway: number | null;
+  winnerTeamId: number | null;
+}
+
+/** 一组淘汰赛（stage+round+slot）的全部场次 + 赛制形状（首轮轮次与该轮组数）。
+ *  晋级奖金只在最后一腿确认时按总比分发一次，见 koProgressPrize。 */
+export interface KoTie {
+  firstRound: number; // 阶段首轮（赛事库轮次从 1 起；用 min(round) 兜非 1 起的老赛制）
+  bracketSize: number; // 参赛队数 = 首轮组数 × 2（镜像赛事库 roundsFor(firstRoundCount)）
+  legs: KoTieLeg[];
+}
+
 // 单场赛果输入（confirmResult 已拉齐的字段）
 export interface MatchPrizeInput {
   matchId: number;
@@ -35,7 +57,7 @@ export interface MatchPrizeInput {
   penAway: number | null;
   walkoverSide: string | null;
   winnerTeamId: number | null;
-  stageEntryCount: number | null; // elim 阶段入场队数（config_json），晋级轮次由此推
+  koTie: KoTie | null; // elim 的一组（同 stage+round+slot 全部腿 + 阶段总轮数）；非 elim 传 null
 }
 
 interface PrizePayment {
@@ -113,18 +135,56 @@ function outcome(m: MatchPrizeInput): 'home' | 'away' | 'draw' | 'none' | null {
   return 'draw';
 }
 
-/** 淘汰赛晋级奖金：赢下该场后所在轮的队伍数（8→quarterfinal、4→semifinal、2→final、决赛胜=champion +5）。
- * 「可累加」指整个征程逐场各领各档（7.5+10+12.5+5），不是单场累加。 */
-function koProgressPrize(m: MatchPrizeInput, table: PrizeTable): number | null {
-  if (m.stageKind !== 'elim' || m.stageEntryCount === null || m.round === null) return null;
-  const before = m.stageEntryCount / 2 ** m.round; // 该轮开打时的队伍数
-  if (before < 2) return null;
-  const after = before / 2;
-  if (after === 8) return table.champions_ko.quarterfinal;
-  if (after === 4) return table.champions_ko.semifinal;
-  if (after === 2) return table.champions_ko.final;
-  if (after === 1) return table.champions_ko.champion;
+/** 两回合总比分判定（镜像赛事库 buildAdvanceStmts 的 slotWinner 口径）：
+ *  leg1 主队 = leg2 客队；总分相加，**总分平看第二回合点球**（A 的点球记在 leg2 客队栏）。
+ *  主客未互换 / 缺队 → null（不猜）。 */
+function twoLegWinner(leg1: KoTieLeg, leg2: KoTieLeg): number | null {
+  const a = leg1.homeTeamId;
+  const b = leg1.awayTeamId;
+  if (a === null || b === null) return null;
+  if (leg2.homeTeamId !== b || leg2.awayTeamId !== a) return null;
+  const aAgg = (leg1.scoreHome ?? 0) + (leg2.scoreAway ?? 0);
+  const bAgg = (leg1.scoreAway ?? 0) + (leg2.scoreHome ?? 0);
+  if (aAgg !== bAgg) return aAgg > bAgg ? a : b;
+  if (leg2.penAway !== null && leg2.penHome !== null && leg2.penAway !== leg2.penHome) {
+    return leg2.penAway > leg2.penHome ? a : b;
+  }
   return null;
+}
+
+/** 单场制（决赛/单场淘汰）胜者：沿用 outcome（含弃权、点球口径），比分缺失时退回赛事库胜者。 */
+function singleLegWinner(m: MatchPrizeInput): number | null {
+  const side = outcome(m);
+  if (side === 'home') return m.homeTeamId;
+  if (side === 'away') return m.awayTeamId;
+  if (side === 'draw' || side === 'none') return null;
+  return m.winnerTeamId;
+}
+
+/** 淘汰赛晋级奖金（用户口径 2026-12-04）：一组**晋级分出后**才发，且只发一次。
+ *  两回合制 → 最后一腿确认且两腿都 finished 时按总比分判；首回合（或另一腿未完）一律不发。
+ *  档位按「赢下该轮后剩余队伍数」查表：8 队赛制 R1 胜=进四强 semifinal 10、R2 胜=final 12.5、决赛胜=champion 5。
+ *  「可累加」指整个征程逐轮各领各档（10+12.5+5），不是单场累加。 */
+function koProgressPrize(m: MatchPrizeInput, table: PrizeTable): { teamId: number; amount: number } | null {
+  if (m.stageKind !== 'elim' || m.round === null || !m.koTie) return null;
+  const { firstRound, bracketSize, legs } = m.koTie;
+  const ordered = [...legs].sort((x, y) => (x.leg ?? 1) - (y.leg ?? 1) || x.matchId - y.matchId);
+  if (ordered.length !== 1 && ordered.length !== 2) return null;
+  const decider = ordered[ordered.length - 1];
+  if (decider.matchId !== m.matchId) return null; // 首回合（或重放首回合）：晋级未定，不发
+  if (ordered.some((l) => l.status !== 'finished')) return null;
+  const winnerTeamId = ordered.length === 2 ? twoLegWinner(ordered[0], ordered[1]) : singleLegWinner(m);
+  if (winnerTeamId === null) return null;
+  const before = bracketSize / 2 ** (m.round - firstRound); // 该轮开打时的队伍数
+  if (!(before >= 2)) return null;
+  const after = before / 2;
+  const amount =
+    after === 8 ? table.champions_ko.quarterfinal
+    : after === 4 ? table.champions_ko.semifinal
+    : after === 2 ? table.champions_ko.final
+    : after === 1 ? table.champions_ko.champion
+    : null;
+  return amount === null ? null : { teamId: winnerTeamId, amount };
 }
 
 /**
@@ -188,9 +248,9 @@ export async function matchPrizeStatements(env: Env, m: MatchPrizeInput): Promis
       }
     } else if (m.stageKind === 'elim') {
       const prize = koProgressPrize(m, table);
-      if (prize !== null && (res === 'home' || res === 'away')) {
-        const winner = clubOf(res === 'home' ? m.homeTeamId : m.awayTeamId);
-        if (winner) payments.push({ clubId: winner.clubId, amount: prize, refType: winner.refType, memo: `冠军杯淘汰赛晋级奖金（比赛 #${m.matchId}）` });
+      if (prize !== null) {
+        const winner = clubOf(prize.teamId);
+        if (winner) payments.push({ clubId: winner.clubId, amount: prize.amount, refType: winner.refType, memo: `冠军杯淘汰赛晋级奖金（比赛 #${m.matchId}）` });
       }
     }
   }

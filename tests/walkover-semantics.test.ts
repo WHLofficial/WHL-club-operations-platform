@@ -72,7 +72,7 @@ function prizeInput(over: Partial<MatchPrizeInput> = {}): MatchPrizeInput {
     penAway: null,
     walkoverSide: '',
     winnerTeamId: null,
-    stageEntryCount: null,
+    koTie: null,
     ...over,
   };
 }

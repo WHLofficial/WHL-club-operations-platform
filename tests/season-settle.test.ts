@@ -29,8 +29,8 @@ function seedTourSchema(tour: DatabaseSync) {
     CREATE TABLE stage (id INTEGER PRIMARY KEY, tournament_id INTEGER, kind TEXT, sort_order INTEGER, name TEXT, config_json TEXT DEFAULT '{}');
     CREATE TABLE entry (id INTEGER PRIMARY KEY, tournament_id INTEGER, team_id INTEGER);
     CREATE TABLE team (id INTEGER PRIMARY KEY, name TEXT);
-    CREATE TABLE match (id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER,
-      home_entry_id INTEGER, away_entry_id INTEGER, winner_entry_id INTEGER,
+    CREATE TABLE match (id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER, leg INTEGER,
+      note TEXT, home_entry_id INTEGER, away_entry_id INTEGER, winner_entry_id INTEGER,
       score_home REAL, score_away REAL, pen_home REAL, pen_away REAL,
       walkover_side TEXT, status TEXT, finished_at TEXT);
     CREATE TABLE player (id INTEGER PRIMARY KEY, name TEXT, team_id INTEGER);
@@ -52,6 +52,9 @@ interface MatchFixture {
   winnerTeamId?: number;
   stageKind: string;
   round?: number;
+  slot?: number;
+  leg?: number | null;
+  note?: string | null;
   entryCount?: number;
   status?: string;
 }
@@ -66,14 +69,17 @@ function insertMatch(tour: DatabaseSync, f: MatchFixture) {
   tour.prepare('INSERT INTO entry (id, tournament_id, team_id) VALUES (?, ?, ?), (?, ?, ?)').run(homeEntry, f.tournamentId, f.homeTeamId, awayEntry, f.tournamentId, f.awayTeamId);
   tour
     .prepare(
-      `INSERT INTO match (id, stage_id, round, home_entry_id, away_entry_id, winner_entry_id,
+      `INSERT INTO match (id, stage_id, round, slot, leg, note, home_entry_id, away_entry_id, winner_entry_id,
          score_home, score_away, pen_home, pen_away, walkover_side, status, finished_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-09-16T00:00:00Z')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-09-16T00:00:00Z')`,
     )
     .run(
       f.matchId,
       f.stageId,
       f.round ?? 0,
+      f.slot ?? 1,
+      f.leg ?? null,
+      f.note ?? null,
       homeEntry,
       awayEntry,
       f.winnerTeamId != null ? (f.winnerTeamId === f.homeTeamId ? homeEntry : awayEntry) : null,
@@ -145,8 +151,8 @@ describe('赛果确认即时入账（v1.4.0 §9.1）', () => {
     insertMatch(fx.tour, { matchId: 2, tournamentId: 6, stageId: 60, homeTeamId: 11, awayTeamId: 12, scoreHome: 0, scoreAway: 3, stageKind: 'group' });
     insertBinding(fx.sqlite, 1, 6, 'champions_cup');
     await confirmResult(fx.env, 1, 2, 'user');
-    // 淘汰赛决赛：entryCount=2、round=0，主胜→after=1→champion +5
-    insertMatch(fx.tour, { matchId: 3, tournamentId: 6, stageId: 61, homeTeamId: 11, awayTeamId: 12, scoreHome: 1, scoreAway: 0, stageKind: 'elim', round: 0, entryCount: 2 });
+    // 淘汰赛决赛单场：阶段共 3 轮（8 队赛制）、第 3 轮主胜 → after=1 → champion +5
+    insertMatch(fx.tour, { matchId: 3, tournamentId: 6, stageId: 61, homeTeamId: 11, awayTeamId: 12, scoreHome: 1, scoreAway: 0, stageKind: 'elim', round: 3, entryCount: 2 });
     await confirmResult(fx.env, 1, 3, 'user');
     const rows = fx.sqlite.prepare('SELECT club_id, amount FROM ledger_entries WHERE kind = ? ORDER BY id').all('prize') as { club_id: number; amount: number }[];
     expect(rows).toEqual([
@@ -171,8 +177,8 @@ describe('赛果确认即时入账（v1.4.0 §9.1）', () => {
       { club_id: 1, amount: 2.5, ref_type: 'match_home' },
       { club_id: 2, amount: 2.5, ref_type: 'match_away' },
     ]);
-    // 淘汰赛同形态（1-1、点球主胜）⇒ 仍按胜者发晋级奖金（entryCount=2、round=0 ⇒ 夺冠 +5）
-    insertMatch(fx.tour, { matchId: 2, tournamentId: 6, stageId: 61, homeTeamId: 11, awayTeamId: 12, scoreHome: 1, scoreAway: 1, penHome: 4, penAway: 3, winnerTeamId: 11, stageKind: 'elim', round: 0, entryCount: 2 });
+    // 淘汰赛同形态（1-1、点球主胜）⇒ 仍按胜者发晋级奖金（单场决赛、3 轮赛制第 3 轮 ⇒ 夺冠 +5）
+    insertMatch(fx.tour, { matchId: 2, tournamentId: 6, stageId: 61, homeTeamId: 11, awayTeamId: 12, scoreHome: 1, scoreAway: 1, penHome: 4, penAway: 3, winnerTeamId: 11, stageKind: 'elim', round: 3, entryCount: 2 });
     await confirmResult(fx.env, 1, 2, 'user');
     const ko = fx.sqlite.prepare('SELECT club_id, amount FROM ledger_entries WHERE kind = ? AND ref_id = 2').all('prize') as { club_id: number; amount: number }[];
     expect(ko).toEqual([{ club_id: 1, amount: 5 }]);

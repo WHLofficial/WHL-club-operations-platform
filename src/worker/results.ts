@@ -6,7 +6,7 @@ import { HttpError } from '../lib/http.ts';
 import { createAuditStatement, type AuditOrigin } from '../lib/audit.ts';
 import { recordGrowthEventStatements, defensivePositionsForClub, isCpuTeam, type GrowthEventInput } from './growth.ts';
 import { queueClubNotification } from './notify.ts';
-import { matchPrizeStatements } from './prizes.ts';
+import { matchPrizeStatements, type KoTie, type KoTieLeg } from './prizes.ts';
 import { matchAttendanceStatements } from './home.ts';
 import { createConfigService } from '../core/config.ts';
 import type { ConfirmedResultRow, ResultQueueRow, ResultsQueue } from '../contract/batch4.ts';
@@ -321,7 +321,7 @@ async function runHooks(
       penAway: m.pen_away,
       walkoverSide: m.walkover_side,
       winnerTeamId: m.winner_team_id,
-      stageEntryCount: stageEntryCount(m.stage_config),
+      koTie: await loadKoTie(env, matchId, m.stage_kind),
     });
     if (prizeStatements.length > 0) await env.DB.batch(prizeStatements);
   } catch (err) {
@@ -516,19 +516,45 @@ export async function retryUnresolvedResults(env: Env, cap = 20): Promise<XpRetr
   return out;
 }
 
-/** elim 阶段 config_json 里的入场队数（晋级轮次推算用；解析失败按未知处理=不发晋级奖金） */
-function stageEntryCount(configJson: string | null): number | null {
-  if (!configJson) return null;
-  try {
-    const cfg = JSON.parse(configJson) as Record<string, unknown>;
-    for (const key of ['entry_count', 'entryCount', 'bracket_size', 'bracketSize', 'size']) {
-      const v = cfg[key];
-      if (typeof v === 'number' && v > 1) return v;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+/** 淘汰赛一组（stage+round+slot）的全部腿 + 赛制形状（首轮轮次与首轮组数）：晋级奖金按两腿总比分判定用。
+ *  stage_kind 非 elim 直接跳过（联赛/小组不吃这条查询，测试夹具的 match 表也可能没这些列）；
+ *  季军赛（note 标注）不成组 → null，不发晋级奖金。查出空 → null，重放可补偿。 */
+async function loadKoTie(env: Env, matchId: number, stageKind: string | null): Promise<KoTie | null> {
+  if (stageKind !== 'elim') return null;
+  const self = await env.TOUR_DB.prepare('SELECT stage_id, round, slot, note FROM match WHERE id = ?')
+    .bind(matchId)
+    .first<{ stage_id: number | null; round: number | null; slot: number | null; note: string | null }>();
+  if (!self || self.stage_id === null || self.round === null || self.slot === null) return null;
+  if ((self.note ?? '').includes('季军赛')) return null;
+  const [legs, shape] = await Promise.all([
+    env.TOUR_DB.prepare(
+      `SELECT m.id AS matchId, m.leg, m.status,
+              eh.team_id AS homeTeamId, ea.team_id AS awayTeamId,
+              m.score_home AS scoreHome, m.score_away AS scoreAway,
+              m.pen_home AS penHome, m.pen_away AS penAway,
+              tw.id AS winnerTeamId
+       FROM match m
+       LEFT JOIN entry eh ON eh.id = m.home_entry_id
+       LEFT JOIN entry ea ON ea.id = m.away_entry_id
+       LEFT JOIN entry ew ON ew.id = m.winner_entry_id
+       LEFT JOIN team tw ON tw.id = ew.team_id
+       WHERE m.stage_id = ? AND m.round = ? AND m.slot = ?
+       ORDER BY m.leg, m.id`,
+    )
+      .bind(self.stage_id, self.round, self.slot)
+      .all<KoTieLeg>(),
+    // 赛制形状：首轮轮次 + 首轮组数（×2 = 参赛队数）。两回合首轮每 slot 两行 → 数 slot 不数行；
+    // 用首轮而不是 MAX(round)，赛程只排了前几轮时也不会把档位算低（与赛事库 roundsFor 同源）。
+    env.TOUR_DB.prepare(
+      `SELECT MIN(round) AS firstRound, COUNT(DISTINCT slot) AS ties FROM match
+       WHERE stage_id = ? AND round = (SELECT MIN(round) FROM match WHERE stage_id = ?)`,
+    )
+      .bind(self.stage_id, self.stage_id)
+      .first<{ firstRound: number | null; ties: number | null }>(),
+  ]);
+  const rows = legs.results ?? [];
+  if (rows.length === 0 || shape?.firstRound == null || !shape.ties) return null;
+  return { firstRound: shape.firstRound, bracketSize: shape.ties * 2, legs: rows };
 }
 
 // 确认通知：给主客两队绑了 QQ 的教练各排一条（队名 → 平台俱乐部按名匹配，同 XP 匹配口径）

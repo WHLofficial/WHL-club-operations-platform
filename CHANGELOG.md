@@ -4,6 +4,31 @@
 
 各版本的裁决、交付清单与验收数字见 [ROADMAP.md](./ROADMAP.md)。
 
+## [v6.88.4] · 淘汰赛晋级奖金：两回合分出晋级才发、档位按首轮组数重算（2026-12-04，未上线）
+
+**Fixed**
+
+- 冠军杯淘汰赛晋级奖金**从未入账**（生产 `ledger_entries` 里 `memo LIKE '%晋级奖金%'` 0 行）：旧实现从 `stage.config_json` 解析入场队数（`entry_count`/`entryCount`/`bracket_size`/`bracketSize`/`size`），而 S9 淘汰赛 stage 的 `config_json` 是 `{"legs":2,"third_place":false,"source":{"from":1,"to":8,"fromStage":6},"final_legs":1}` → 解析出 null → `koProgressPrize` 返回 null → 静默不发、无复核标记。
+- 档位差一档：旧公式 `entry / 2**round` 对 1 起轮次把 8 队首轮算成 4 队（发 final 12.5），应发 semifinal 10。
+
+**Changed**
+
+- 两回合制晋级奖金改为「两腿都完赛、确认**第二回合**时按总比分发一次」（用户裁定 2026-12-04「两回合晋级才发奖金，首回合没关系」）：总分平看第二回合点球（镜像比赛系统 `worker/lib/standings.ts` 的 `slotWinner`/`aggTwoLegs` 口径：A 的点球数记在第二回合客队栏，主客未互换不判）；首回合确认不发、晋级已定后重放首回合也不发。
+- 档位改由首轮组数（×2 = 参赛队数）与该轮位置算：8 队赛制（首轮 4 组、3 轮）R1 胜=进四强 10、R2 胜=进决赛 12.5、决赛胜=夺冠 5；不再依赖 `stage.config_json`。取首轮而非 `MAX(round)`：赛程只排到前几轮时，`MAX(round)` 会把档位算低（8 队首轮算成 2 队、只发 champion 5）。
+- 幂等锚不变（`ledgerMovement` 的 kind/ref_type/ref_id/club_id，`ref_id` = 第二回合 matchId），同组只可能发一次。
+
+**Added**
+
+- `src/worker/prizes.ts`：`KoTie`/`KoTieLeg` 类型、`twoLegWinner`（总比分→次回合点球）、`singleLegWinner`（沿用 outcome 的弃权/点球口径）；`koProgressPrize` 改为返回「胜方 + 金额」。
+- `src/worker/results.ts`：`loadKoTie` 按同 stage+round+slot 取该组全部腿 + `MAX(round)`（季军赛 `note` 标注与 slot 空不成组 → 不发）；`MatchPrizeInput.stageEntryCount` 删除。
+- `tests/ko-progression-prize.test.ts`（9 例）：首回合不发 / 总分胜 / 总分平看点球 / 重放首回合不发 / 他腿未完不发 / R2 档 12.5 / 决赛冠军 5 / CPU 队不发 / refType 与 memo。
+
+**Tests**
+
+- `npm run typecheck` 三份全清；`npm test` 223 文件 / 3,444 例，本增量相关文件全绿（新增 9 例；`season-settle`/`results`/`growth` 夹具的 `match` 表补 `slot`/`leg`/`note` 列以贴生产 schema）。
+- 既有 **3 例红灯**留在 `tests/contract-anchor-lock.test.ts`（registration 响应金样）与 `tests/contract-source-lock.test.ts`（`src/contract/batch2.ts` 缺 `SquadNumberUpdateResponse`）：属本增量之前的既有漂移（本增量未改这些文件），未处理。
+- 生产存量：4 组 1/4 决赛首回合已完赛、次回合待赛 ⇒ 确认次回合后自动补上，无需补发脚本。
+
 ## [v6.88.3] · 构建目标降级：兼容国产浏览器旧内核（2026-11-21，已上线 Version 327aee19）
 
 **Fixed**

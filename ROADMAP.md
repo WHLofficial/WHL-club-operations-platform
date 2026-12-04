@@ -134,6 +134,17 @@
 
 ---
 
+## v6.88.4 · 淘汰赛晋级奖金两回合口径 + 档位重算（2026-12-04，已完成、待上线）
+**缘起**：S9 赛季奖金对账发现冠军杯淘汰赛晋级奖金全库 0 条流水。诊断到两个独立缺陷：① 旧实现从 `stage.config_json` 找 `entry_count`/`entryCount`/`bracket_size`/`bracketSize`/`size`，而生产淘汰赛 stage 的 `config_json` = `{"legs":2,"third_place":false,"source":{"from":1,"to":8,"fromStage":6},"final_legs":1}`，五个键都不在 ⇒ 解析 null ⇒ 静默不发且不留复核标记；② `before = entry / 2 ** round` 对 1 起轮次差一档（8 队首轮算成 4 队 → 发 final 12.5，应 semifinal 10），两回合制按单场确认还会两腿各发一次。
+
+**裁决**（用户 2026-12-04）：「A应该是两回合晋级才发奖金，首回合没关系。」→ 晋级奖金只在一组**晋级分出后**发一次；另确认「按 winner」应镜像比赛系统的晋级器而非读下一轮席位（决赛无下一轮可读）。赛事库口径见 `whl-tournament-management-system/worker/lib/standings.ts:482 buildAdvanceStmts` / `:507 slotWinner`：按 `round:slot` 分组、要求全组 finished，两回合 `aggTwoLegs` 总分相加、总分平看第二回合点球（A 的点球数记在第二回合客队栏）、主客未互换返回 null。
+
+**交付**：`src/worker/prizes.ts` 删 `MatchPrizeInput.stageEntryCount`、加 `KoTie`/`KoTieLeg` 与 `twoLegWinner`/`singleLegWinner`，`koProgressPrize` 返回「胜方 + 金额」且只在排序后最后一腿（`decider.matchId === m.matchId`）且两腿全 finished 时判定；档位改 `bracketSize / 2^(round-firstRound) / 2` 查表（bracketSize = 首轮组数 × 2；8 队赛制 R1 胜 10、R2 胜 12.5、决赛胜 5）。`src/worker/results.ts` 删 `stageEntryCount()`、加 `loadKoTie()`（`stage_kind !== 'elim'` 直接返回 null，故天气/联赛路径零影响；同 stage+round+slot 取腿 + 首轮形状 `MIN(round)`/`COUNT(DISTINCT slot)`；`note` 含「季军赛」或 slot 空 → 不成组不发）。幂等锚不变（`ref_id` = 第二回合 matchId）。`TECH_DESIGN.md` §9.1 实现状态段同步口径。
+
+**验收（实测）**：`npm run typecheck` 三份全清；`npm test` **223 文件 / 3,444 例**，新增 `tests/ko-progression-prize.test.ts` 9 例全绿，`season-settle`（23）/`results`（12）/`growth`（34）全绿；夹具 `match` 表补 `slot`/`leg`/`note` 列以贴生产 schema（`results.test.ts:26`、`growth.test.ts:27`、`season-settle.test.ts:32`）。**如实留痕**：全量仍余 3 例红灯在 `tests/contract-anchor-lock.test.ts`（registration 响应金样）与 `tests/contract-source-lock.test.ts`（`src/contract/batch2.ts` 缺 `SquadNumberUpdateResponse`），属本增量之前的既有漂移、本增量未改这些文件，未处理。
+
+**待办**：① push/部署（用户令才执行，零迁移）；② 生产 4 组 1/4 决赛首回合已完赛、次回合 #310/#312/#314/#316 待赛 ⇒ 次回合确认后自动入账，无需补发脚本；③ 前序诊断遗留：B/C 两处历史多付 53.2（弃权订正 32.2 + 点球订正 21）与 match 61 比赛日收入补账，仍待用户决定。
+
 ## v6.88.3 · 构建目标降级：兼容国产浏览器旧内核（2026-11-21，已上线 Version 327aee19）
 
 **缘起**：用户报告红米手机上百度 / QQ 浏览器打开 `club.whleague.win` 只有背景色。诊断：线上 HTML 只有一个 `<script type="module">`（无 `nomodule` 回退），Vite 6.4.3 未设 `build.target`、默认 `es2020`，主包含 474 处 `??`（Chrome 80+ 才支持）⇒ 旧内核（Chromium 66–79）在解析期直接 SyntaxError，整个 bundle 一行不执行，`#root` 为空、只剩 CSS 背景色。CSS 单独 200 排除了网络 / 404 / 缓存。
