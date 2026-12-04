@@ -134,7 +134,7 @@
 
 ---
 
-## v6.88.4 · 淘汰赛晋级奖金两回合口径 + 档位重算（2026-12-04，已完成、待上线）
+## v6.88.4 · 淘汰赛晋级奖金两回合口径 + 档位重算（2026-12-04，已上线 Version 7b2aeb85）
 **缘起**：S9 赛季奖金对账发现冠军杯淘汰赛晋级奖金全库 0 条流水。诊断到两个独立缺陷：① 旧实现从 `stage.config_json` 找 `entry_count`/`entryCount`/`bracket_size`/`bracketSize`/`size`，而生产淘汰赛 stage 的 `config_json` = `{"legs":2,"third_place":false,"source":{"from":1,"to":8,"fromStage":6},"final_legs":1}`，五个键都不在 ⇒ 解析 null ⇒ 静默不发且不留复核标记；② `before = entry / 2 ** round` 对 1 起轮次差一档（8 队首轮算成 4 队 → 发 final 12.5，应 semifinal 10），两回合制按单场确认还会两腿各发一次。
 
 **裁决**（用户 2026-12-04）：「A应该是两回合晋级才发奖金，首回合没关系。」→ 晋级奖金只在一组**晋级分出后**发一次；另确认「按 winner」应镜像比赛系统的晋级器而非读下一轮席位（决赛无下一轮可读）。赛事库口径见 `whl-tournament-management-system/worker/lib/standings.ts:482 buildAdvanceStmts` / `:507 slotWinner`：按 `round:slot` 分组、要求全组 finished，两回合 `aggTwoLegs` 总分相加、总分平看第二回合点球（A 的点球数记在第二回合客队栏）、主客未互换返回 null。
@@ -143,7 +143,9 @@
 
 **验收（实测）**：`npm run typecheck` 三份全清；`npm test` **223 文件 / 3,444 例**，新增 `tests/ko-progression-prize.test.ts` 9 例全绿，`season-settle`（23）/`results`（12）/`growth`（34）全绿；夹具 `match` 表补 `slot`/`leg`/`note` 列以贴生产 schema（`results.test.ts:26`、`growth.test.ts:27`、`season-settle.test.ts:32`）。**如实留痕**：全量仍余 3 例红灯在 `tests/contract-anchor-lock.test.ts`（registration 响应金样）与 `tests/contract-source-lock.test.ts`（`src/contract/batch2.ts` 缺 `SquadNumberUpdateResponse`），属本增量之前的既有漂移、本增量未改这些文件，未处理。
 
-**待办**：① push/部署（用户令才执行，零迁移）；② 生产 4 组 1/4 决赛首回合已完赛、次回合 #310/#312/#314/#316 待赛 ⇒ 次回合确认后自动入账，无需补发脚本；③ 前序诊断遗留：B/C 两处历史多付 53.2（弃权订正 32.2 + 点球订正 21）与 match 61 比赛日收入补账，仍待用户决定。
+**上线**：push `0065ab7..80b8cec`（1 枚）触发 CF Workers Builds；生效 Version **`7b2aeb85-3e07-45f8-944c-d7c5bb7e0c8d`**（2026-12-04T01:00:17Z）。回读：`/api/health` 200（`d1`/`tour_db`/`kv` 全 ok）、线上入口 `assets/index-ChzZxUHK.js` 版本串 `6.88.4`。零迁移。
+
+**待办**：① 生产 4 组 1/4 决赛首回合已完赛、次回合 #310/#312/#314/#316 待赛 ⇒ 次回合确认后自动入账，无需补发脚本；② 历史多付 53.2（弃权订正 32.2 + 点球订正 21）与 match 61 比赛日收入补账，用户 2026-12-04 裁决「忽略」，不再处理。
 
 ## v6.88.3 · 构建目标降级：兼容国产浏览器旧内核（2026-11-21，已上线 Version 327aee19）
 
