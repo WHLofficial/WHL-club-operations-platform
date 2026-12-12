@@ -215,6 +215,10 @@ app.post('/seasons/:id/sync-tournaments', async (c) => {
       out.missingType.push(t.id);
       continue;
     }
+    if (!(COMPETITION_TYPES as readonly string[]).includes(t.competition_type)) {
+      out.mismatched.push(`#${t.id} 的类型 ${t.competition_type} 不在俱乐部赛事类型里`);
+      continue;
+    }
     try {
       await c.env.DB.batch([
         c.env.DB.prepare(

@@ -221,4 +221,43 @@ describe('赛季跟随：自动绑定', () => {
     const missing = await post('/api/admin/seasons/99/sync-tournaments', {}, 'tok-admin', fx.env);
     expect(missing.status).toBe(404);
   });
+
+  it('未知竞赛类型不插入，计入 mismatched', async () => {
+    const fx = freshEnv();
+    seedSeason(fx, 9, 'running');
+    seedTournament(fx, 30, { clubSeason: 9, type: 'mystery_cup', name: 'S9 神秘杯' });
+
+    const res = await post('/api/admin/seasons/9/sync-tournaments', {}, 'tok-admin', fx.env);
+    const body = (await res.json()) as { added: number; mismatched: string[] };
+    expect(body.added).toBe(0);
+    expect(body.mismatched.join(' ')).toContain('#30');
+    expect(sqlAll(fx.sqlite, 'SELECT tournament_id FROM season_tournaments')).toEqual([]);
+  });
+});
+
+describe('赛季跟随：绑定校验的未挂赛季/未标类型', () => {
+  it('赛事未挂赛季或未标类型时拒绝绑定', async () => {
+    const fx = freshEnv();
+    seedSeason(fx, 9, 'running');
+
+    seedTournament(fx, 30, { clubSeason: null, type: 'league_premier' });
+    const noSeason = await post(
+      '/api/admin/seasons/9/bind-tournament',
+      { tournamentId: 30, competitionType: 'league_premier' },
+      'tok-admin',
+      fx.env,
+    );
+    expect(noSeason.status).toBe(409);
+    expect(((await noSeason.json()) as { error: string }).error).toContain('还没挂到赛季');
+
+    seedTournament(fx, 31, { clubSeason: 9, type: null });
+    const noType = await post(
+      '/api/admin/seasons/9/bind-tournament',
+      { tournamentId: 31, competitionType: 'league_premier' },
+      'tok-admin',
+      fx.env,
+    );
+    expect(noType.status).toBe(409);
+    expect(((await noType.json()) as { error: string }).error).toContain('还没标竞赛类型');
+  });
 });
