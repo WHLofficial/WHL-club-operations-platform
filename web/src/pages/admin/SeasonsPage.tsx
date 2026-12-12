@@ -169,6 +169,7 @@ function SeasonsSection() {
         competitionType: bindType,
       });
       show(`已把「${res.tournament.name}」绑进 S${seasonNo}，完赛场次会进赛果确认队列。`);
+      setSettleCheck(null);
       setBindTournament('');
       loadBindings();
       reload();
@@ -185,6 +186,7 @@ function SeasonsSection() {
     try {
       await apiPost<{ ok: boolean }>(`/api/admin/seasons/${seasonNo}/unbind-tournament`, { tournamentId: b.tournamentId });
       show(`已把「${tournamentName(b.tournamentId) ?? `#${b.tournamentId}`}」从 S${seasonNo} 解绑。`);
+      setSettleCheck(null);
       loadBindings();
       reload();
     } catch (err) {
@@ -200,9 +202,11 @@ function SeasonsSection() {
     try {
       const res = await apiPost<SyncTournamentsResponse>(`/api/admin/seasons/${seasonNo}/sync-tournaments`, {});
       let msg = `新增 ${res.added} 个，已存在 ${res.existing} 个。`;
+      if (res.note) msg += ` ${res.note}`;
       if (res.mismatched.length > 0) msg += ` 冲突：${res.mismatched.join('；')}`;
       if (res.missingType.length > 0) msg += ` 未标类型：#${res.missingType.join('、#')}，去赛事系统补类型后再同步。`;
-      show(msg, res.mismatched.length > 0 || res.missingType.length > 0);
+      show(msg, res.added === 0 && res.existing === 0 && (res.mismatched.length > 0 || res.missingType.length > 0));
+      setSettleCheck(null);
       loadBindings();
       reload();
     } catch (err) {

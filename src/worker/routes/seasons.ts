@@ -9,6 +9,8 @@ const app = new Hono<{ Bindings: Env }>();
 
 // 赛季跟随赛事系统（Tour 0049）：Tour 每小时拉这两个端点。
 // /seasons 给全部历史状态（含 settled），/seasons/latest 给最新一季 + 绑定（含 settled）。
+// 机器客户端低频只读（每小时各 1 次），与 /seasons/current 同样不走 assertPublicRate/cachedJson；
+// 若将来赛季表显著变大或被浏览器直连，再补限流/缓存。
 app.get('/seasons', async (c) => {
   const rows = await c.env.DB.prepare('SELECT season, status FROM seasons ORDER BY season').all<{
     season: number;

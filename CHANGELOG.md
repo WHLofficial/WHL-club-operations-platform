@@ -4,6 +4,26 @@
 
 各版本的裁决、交付清单与验收数字见 [ROADMAP.md](./ROADMAP.md)。
 
+## [v6.89.0] · 赛季跟随赛事系统：公开赛季状态 + 自动绑定本赛季赛事（2026-12-12，未上线）
+
+**Added**
+- `GET /api/seasons`：全部赛季 `{season,status}` 升序；`GET /api/seasons/latest`：最新一季（含 settled）+ 绑定赛事 `{id,tournamentId,competitionType}`，供 Tour 每小时同步。
+- `POST /api/admin/seasons/:id/sync-tournaments`：只自动绑定本 Club 赛季的 Tour 赛事；返回 `{added,existing,mismatched,missingType,note?}`，重复执行幂等。
+- 管理端赛季页「同步本赛季赛事」按钮；未结算赛季可见，回显新增/已存在/冲突，绑定或同步后清空旧结算体检结论。
+
+**Changed**
+- `bind-tournament` 绑定前校验 Tour 赛事赛季归属与竞赛类型：跨赛季、未挂赛季、未标类型、类型不符均 409；未知 `competition_type` 不写入。
+- 公开 `/seasons`、`/seasons/latest` 明确为机器客户端低频只读豁免（与 `/seasons/current` 一致，暂不接限流/缓存）。
+
+**Fixed**
+- 同步部分成功时不再整条红色报错；冲突拆分为「跨赛季冲突」「类型冲突」。
+- Tour 0049 前调用同步返回 409 明确提示，不再 500；空赛季返回 note 解释。
+- `tests/season-follow.test.ts` 补幂等、Tour 未升级 0049、未知类型、未挂赛季/未标类型用例。
+
+**Verified**
+- focused 2 文件 / 12 例全绿；三套 typecheck 全清；build 成功。
+- Club 全量 220 文件 / 3446 例通过；6 例既有源码锁/格式锁失败（contract-anchor-lock、contract-source-lock、market-rounds、naming-tiers、playstyles），主 checkout 同样复现。
+
 ## [v6.88.4] · 淘汰赛晋级奖金：两回合分出晋级才发、档位按首轮组数重算（2026-12-04，已上线 Version 7b2aeb85）
 
 **Fixed**

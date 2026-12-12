@@ -233,6 +233,37 @@ describe('赛季跟随：自动绑定', () => {
     expect(body.mismatched.join(' ')).toContain('#30');
     expect(sqlAll(fx.sqlite, 'SELECT tournament_id FROM season_tournaments')).toEqual([]);
   });
+
+  it('第二次同步是幂等的：全部计入 existing', async () => {
+    const fx = freshEnv();
+    seedSeason(fx, 9, 'running');
+    seedTournament(fx, 10, { clubSeason: 9, type: 'league_premier' });
+    seedTournament(fx, 11, { clubSeason: 9, type: 'league_second' });
+
+    const first = (await (await post('/api/admin/seasons/9/sync-tournaments', {}, 'tok-admin', fx.env)).json()) as {
+      added: number;
+    };
+    expect(first.added).toBe(2);
+
+    const second = (await (await post('/api/admin/seasons/9/sync-tournaments', {}, 'tok-admin', fx.env)).json()) as {
+      added: number;
+      existing: number;
+    };
+    expect(second).toMatchObject({ added: 0, existing: 2 });
+    expect(sqlAll(fx.sqlite, 'SELECT tournament_id FROM season_tournaments ORDER BY tournament_id')).toEqual([
+      { tournament_id: 10 },
+      { tournament_id: 11 },
+    ]);
+  });
+
+  it('Tour 未升级 0049 时同步返回 409', async () => {
+    const fx = freshEnv();
+    seedSeason(fx, 9, 'running');
+    fx.tour.exec('DROP TABLE tournament; DROP TABLE season; CREATE TABLE tournament (id INTEGER PRIMARY KEY, name TEXT, status TEXT);');
+    const res = await post('/api/admin/seasons/9/sync-tournaments', {}, 'tok-admin', fx.env);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain('还没升级到 0049');
+  });
 });
 
 describe('赛季跟随：绑定校验的未挂赛季/未标类型', () => {
@@ -248,7 +279,7 @@ describe('赛季跟随：绑定校验的未挂赛季/未标类型', () => {
       fx.env,
     );
     expect(noSeason.status).toBe(409);
-    expect(((await noSeason.json()) as { error: string }).error).toContain('还没挂到赛季');
+    expect(((await noSeason.json()) as { error: string }).error).toContain('还没对应到俱乐部赛季号');
 
     seedTournament(fx, 31, { clubSeason: 9, type: null });
     const noType = await post(

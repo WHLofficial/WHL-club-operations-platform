@@ -142,7 +142,7 @@ app.post('/seasons/:id/bind-tournament', async (c) => {
     throw new HttpError(409, '赛事还没标竞赛类型，不能绑定');
   }
   if (tournament.clubSeason === null && tournament.competitionType !== null) {
-    throw new HttpError(409, '赛事还没挂到赛季，不能绑定');
+    throw new HttpError(409, '赛事的赛季还没对应到俱乐部赛季号，不能绑定');
   }
   if (tournament.competitionType !== null && tournament.competitionType !== competitionType) {
     throw new HttpError(409, `赛事类型是 ${tournament.competitionType}，不能按 ${competitionType} 绑定`);
@@ -199,6 +199,9 @@ app.post('/seasons/:id/sync-tournaments', async (c) => {
   }
 
   const out: SyncTournamentsResponse = { added: 0, existing: 0, mismatched: [], missingType: [] };
+  if (rows.length === 0) {
+    out.note = `赛事系统里还没有 S${season} 赛季的归属赛事；等 Tour 同步出 S${season} 再点同步。`;
+  }
   const audit = createAuditStatement(c.env.DB);
   for (const t of rows) {
     const existing = await c.env.DB.prepare(
@@ -208,7 +211,9 @@ app.post('/seasons/:id/sync-tournaments', async (c) => {
       .first<{ season: number; competition_type: string | null }>();
     if (existing) {
       if (existing.season === season && existing.competition_type === t.competition_type) out.existing += 1;
-      else out.mismatched.push(`#${t.id} 已绑在 S${existing.season}（${existing.competition_type ?? '类型未标'}）`);
+      else if (existing.season !== season)
+        out.mismatched.push(`跨赛季冲突：#${t.id} 已绑在 S${existing.season}`);
+      else out.mismatched.push(`类型冲突：#${t.id} 已按 ${existing.competition_type ?? '未标类型'} 绑定`);
       continue;
     }
     if (!t.competition_type) {
@@ -216,7 +221,7 @@ app.post('/seasons/:id/sync-tournaments', async (c) => {
       continue;
     }
     if (!(COMPETITION_TYPES as readonly string[]).includes(t.competition_type)) {
-      out.mismatched.push(`#${t.id} 的类型 ${t.competition_type} 不在俱乐部赛事类型里`);
+      out.mismatched.push(`类型冲突：#${t.id} 的类型 ${t.competition_type} 不在俱乐部赛事类型里`);
       continue;
     }
     try {

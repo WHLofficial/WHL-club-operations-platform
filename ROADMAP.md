@@ -134,6 +134,25 @@
 
 ---
 
+## v6.89.0 · 赛季跟随赛事系统：公开赛季状态 + 自动绑定本赛季赛事（2026-12-12，未上线）
+
+**缘起**：赛事系统（Tour）新增 0049 赛季归属后，Club 的赛季/赛事绑定仍要管理员手工逐条建；Tour 的每小时同步又需要 Club 提供「全部赛季状态」和「最新赛季绑定」。本次把 Club 定为赛季真源，Tour 跟随；Club 侧补齐机器可读的公开赛季端点、绑定校验和自动绑定入口。
+
+**裁决**：赛季生命周期由 Club 管，Tour 只跟随；绑定键为 Tour `tournament.id = season_tournaments.tournament_id`，并要求 `tournament.season_id` 指向的 Tour season 的 `club_season` 等于 Club 赛季号、`competition_type` 一致。只自动绑定本 Club 赛季的 Tour 赛事；跨赛季、类型冲突、未标类型只报告不写库。未知 `competition_type` 拒绝。
+
+**交付**：
+- `src/worker/routes/seasons.ts`：公开 `GET /api/seasons`（全部状态升序）、`GET /api/seasons/latest`（最新一季含 settled + 绑定）。
+- `src/worker/routes/admin/seasons.ts`：`bind-tournament` 增加跨赛季/未标类型/类型不符校验；新增 `POST /api/admin/seasons/:id/sync-tournaments`（幂等；已存在同类型计数、跨赛季/类型冲突/未标类型分类；UNIQUE 竞态不 500；Tour 0049 前返回 409；空赛季回 note）。
+- `src/contract/batch4.ts` + `web/src/lib/api.ts`：`SeasonLatestResponse`、`SyncTournamentsResponse`（含可选 `note`）。
+- `web/src/pages/admin/SeasonsPage.tsx`：未结算赛季显示「同步本赛季赛事」，回显新增/已存在/冲突；绑定/解绑/同步后清空旧结算体检结论。
+- `tests/season-follow.test.ts` 10 例 + `web/src/pages/admin/SeasonsPage.sync.test.tsx` 2 例。
+
+**验收（实测）**：`npx vitest run tests/season-follow.test.ts web/src/pages/admin/SeasonsPage.sync.test.tsx` = 2 文件 / 12 例全绿；`npm run typecheck` 三份全清；`npm run build` 成功（仅既有 chunk 大小 warning）。Club 全量 220 文件 / 3446 例通过，6 例既有源码锁/格式锁失败（contract-anchor-lock、contract-source-lock、market-rounds、naming-tiers、playstyles），主 checkout 同样复现，不属本增量。
+
+**待办**：Tour 分支 `feat/season-follow-calendar`（HEAD `2f05480`）尚未 push、远程 D1 未应用 0049；Club 本分支未 push。上线顺序：Tour 0049 远程迁移 → Tour push → Club push → 冒烟 `GET /api/seasons/latest` 与 Tour 同步。
+
+---
+
 ## v6.88.4 · 淘汰赛晋级奖金两回合口径 + 档位重算（2026-12-04，已上线 Version 7b2aeb85）
 **缘起**：S9 赛季奖金对账发现冠军杯淘汰赛晋级奖金全库 0 条流水。诊断到两个独立缺陷：① 旧实现从 `stage.config_json` 找 `entry_count`/`entryCount`/`bracket_size`/`bracketSize`/`size`，而生产淘汰赛 stage 的 `config_json` = `{"legs":2,"third_place":false,"source":{"from":1,"to":8,"fromStage":6},"final_legs":1}`，五个键都不在 ⇒ 解析 null ⇒ 静默不发且不留复核标记；② `before = entry / 2 ** round` 对 1 起轮次差一档（8 队首轮算成 4 队 → 发 final 12.5，应 semifinal 10），两回合制按单场确认还会两腿各发一次。
 

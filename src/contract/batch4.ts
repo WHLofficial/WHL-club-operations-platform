@@ -376,8 +376,8 @@ export interface CpuDetachUnbindResult {
 }
 
 // ---------------------------------------------------------------------------
-// 赛季（GET /api/seasons/current 公开 + /api/admin/seasons*）
-// worker 装配：routes/seasons.ts:34-46、routes/admin/seasons.ts:39-129、season-settle.ts
+// 赛季（GET /api/seasons、/api/seasons/latest、/api/seasons/current 公开 + /api/admin/seasons*）
+// worker 装配：routes/seasons.ts:12-38（全量/latest）、:40-80（current）、routes/admin/seasons.ts:39-129、season-settle.ts
 // ---------------------------------------------------------------------------
 
 /** 赛季绑定行（admin GET /seasons/:id/tournaments）。公开 /api/seasons/current 的 tournaments
@@ -427,6 +427,7 @@ export interface SyncTournamentsResponse {
   existing: number;
   mismatched: string[];
   missingType: number[];
+  note?: string;
 }
 
 export interface SeasonBindingsResponse {
