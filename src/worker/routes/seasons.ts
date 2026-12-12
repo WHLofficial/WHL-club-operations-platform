@@ -2,10 +2,40 @@
 // 契约类型锚点（v6.82.0 第 4 批）：GET /seasons/current 的 c.json 泛型以 src/contract/batch4.ts
 // 为真源（SeasonsCurrent / SeasonCurrent 同载荷两名的甄别命名处置见契约型注）。
 import { Hono } from 'hono';
-import type { SeasonsCurrent } from '../../contract/batch4.ts';
+import type { SeasonLatestResponse, SeasonsCurrent, SeasonsResponse } from '../../contract/batch4.ts';
 import type { Env } from '../env.ts';
 
 const app = new Hono<{ Bindings: Env }>();
+
+// 赛季跟随赛事系统（Tour 0049）：Tour 每小时拉这两个端点。
+// /seasons 给全部历史状态（含 settled），/seasons/latest 给最新一季 + 绑定（含 settled）。
+app.get('/seasons', async (c) => {
+  const rows = await c.env.DB.prepare('SELECT season, status FROM seasons ORDER BY season').all<{
+    season: number;
+    status: string;
+  }>();
+  return c.json<SeasonsResponse>({ seasons: rows.results });
+});
+
+app.get('/seasons/latest', async (c) => {
+  const season = await c.env.DB
+    .prepare('SELECT season, status FROM seasons ORDER BY season DESC LIMIT 1')
+    .first<{ season: number; status: string }>();
+  const bindings = season
+    ? await c.env.DB
+        .prepare('SELECT id, tournament_id, competition_type FROM season_tournaments WHERE season = ? ORDER BY id')
+        .bind(season.season)
+        .all<{ id: number; tournament_id: number; competition_type: string | null }>()
+    : { results: [] as { id: number; tournament_id: number; competition_type: string | null }[] };
+  return c.json<SeasonLatestResponse>({
+    season: season ?? null,
+    tournaments: bindings.results.map((t) => ({
+      id: t.id,
+      tournamentId: t.tournament_id,
+      competitionType: t.competition_type,
+    })),
+  });
+});
 
 app.get('/seasons/current', async (c) => {
   const db = c.env.DB;

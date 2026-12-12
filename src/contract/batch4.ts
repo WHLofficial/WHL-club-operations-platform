@@ -415,6 +415,20 @@ export interface SeasonsResponse {
   seasons: SeasonRow[];
 }
 
+/** 最新赛季（GET /api/seasons/latest，公开）。与 /current 不同：不过滤 settled，且不带窗口。 */
+export interface SeasonLatestResponse {
+  season: SeasonRow | null;
+  tournaments: SeasonBinding[];
+}
+
+/** 自动绑定本赛季赛事（POST /api/admin/seasons/:id/sync-tournaments）。 */
+export interface SyncTournamentsResponse {
+  added: number;
+  existing: number;
+  mismatched: string[];
+  missingType: number[];
+}
+
 export interface SeasonBindingsResponse {
   bindings: SeasonBinding[];
 }

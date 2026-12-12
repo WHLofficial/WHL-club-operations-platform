@@ -17,6 +17,7 @@ import {
   type SeasonSettleResult,
   type SettleCheckResult,
   type StageSettleResult,
+  type SyncTournamentsResponse,
   type TournamentRow,
   type WeatherForecastPreview,
   type WeatherForecastPreviewMatch,
@@ -63,6 +64,7 @@ function SeasonsSection() {
   });
 
   const seasonNo = Number(selectedSeason);
+  const selectedSeasonRow = seasons.find((s) => s.season === seasonNo) ?? null;
 
   // 绑定列表跟着所选赛季走：切赛季 = 切 key 自动重拉；失败静默置空保持原行为
   const { data: bindingsData } = useQuery({
@@ -192,6 +194,24 @@ function SeasonsSection() {
     }
   }
 
+  async function syncTournaments() {
+    if (busy || !seasonNo) return;
+    setBusy(true);
+    try {
+      const res = await apiPost<SyncTournamentsResponse>(`/api/admin/seasons/${seasonNo}/sync-tournaments`, {});
+      let msg = `新增 ${res.added} 个，已存在 ${res.existing} 个。`;
+      if (res.mismatched.length > 0) msg += ` 冲突：${res.mismatched.join('；')}`;
+      if (res.missingType.length > 0) msg += ` 未标类型：#${res.missingType.join('、#')}，去赛事系统补类型后再同步。`;
+      show(msg, res.mismatched.length > 0 || res.missingType.length > 0);
+      loadBindings();
+      reload();
+    } catch (err) {
+      show(err instanceof Error ? err.message : '同步赛事失败', true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const SEASON_STATUS: Record<string, string> = { preparing: '备赛期', running: '进行中', settled: '已结算' };
   const win = current?.window ?? null;
 
@@ -249,6 +269,11 @@ function SeasonsSection() {
         <button className="btn btn-ghost" type="button" disabled={busy || !seasonNo} onClick={() => runSeasonSettleCheck()}>
           结算体检
         </button>
+        {selectedSeasonRow && selectedSeasonRow.status !== 'settled' && (
+          <button className="btn btn-ghost" type="button" disabled={busy || !seasonNo} onClick={() => syncTournaments()}>
+            同步本赛季赛事
+          </button>
+        )}
         <ConfirmButton
           label="结算赛季"
           confirmLabel="确认结算（再点一次）"

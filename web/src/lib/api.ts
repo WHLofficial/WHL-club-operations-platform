@@ -249,6 +249,8 @@ export type {
   SeasonBindingsResponse,
   SeasonsCurrent,
   SeasonsResponse,
+  SeasonLatestResponse,
+  SyncTournamentsResponse,
   SettleCheckResult,
   StageSettleResult,
   TournamentRow,

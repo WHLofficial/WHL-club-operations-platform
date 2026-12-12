@@ -13,6 +13,7 @@ import type {
   SeasonSettleResult,
   SettleCheckResult,
   StageSettleResult,
+  SyncTournamentsResponse,
   TournamentRow,
 } from '../../../contract/batch4.ts';
 import type { Env } from '../../env.ts';
@@ -26,6 +27,37 @@ import { nowSql, readJson } from './shared.ts';
 const app = new Hono<{ Bindings: Env }>();
 
 const COMPETITION_TYPES = ['league_premier', 'league_second', 'champions_cup', 'super_cup', 'qualifying'] as const;
+
+type TourTournamentMeta = {
+  id: number;
+  name: string;
+  competitionType: string | null;
+  clubSeason: number | null;
+};
+
+function isLegacyTourSchemaError(err: unknown): boolean {
+  return /no such (column|table)/i.test(String(err));
+}
+
+/** Tour 0049 后 tournament/season 带赛季归属；旧库（未升 0049）回退到 id/name，保持旧绑定行为。 */
+async function loadTourTournament(env: Env, tournamentId: number): Promise<TourTournamentMeta | null> {
+  try {
+    const row = await env.TOUR_DB.prepare(
+      `SELECT t.id, t.name, t.competition_type, s.club_season
+         FROM tournament t LEFT JOIN season s ON s.id = t.season_id
+        WHERE t.id = ?`,
+    )
+      .bind(tournamentId)
+      .first<{ id: number; name: string; competition_type: string | null; club_season: number | null }>();
+    return row ? { id: row.id, name: row.name, competitionType: row.competition_type, clubSeason: row.club_season } : null;
+  } catch (err) {
+    if (!isLegacyTourSchemaError(err)) throw err;
+    const row = await env.TOUR_DB.prepare('SELECT id, name FROM tournament WHERE id = ?')
+      .bind(tournamentId)
+      .first<{ id: number; name: string }>();
+    return row ? { id: row.id, name: row.name, competitionType: null, clubSeason: null } : null;
+  }
+}
 
 app.post('/seasons', async (c) => {
   const user = await requireAdmin(c.env, c.req.raw, 'club.registrations.manage');
@@ -97,14 +129,24 @@ app.post('/seasons/:id/bind-tournament', async (c) => {
     throw new HttpError(400, '竞赛类型只能是 league_premier / league_second / champions_cup / super_cup / qualifying');
   }
 
-  const tournament = await c.env.TOUR_DB.prepare('SELECT id, name FROM tournament WHERE id = ?')
-    .bind(tournamentId)
-    .first<{ id: number; name: string }>();
+  const tournament = await loadTourTournament(c.env, tournamentId);
   if (!tournament) throw new HttpError(404, '比赛系统里找不到这座赛事');
 
   const seasonRow = await c.env.DB.prepare('SELECT status FROM seasons WHERE season = ?').bind(season).first<{ status: string }>();
   if (!seasonRow) throw new HttpError(404, '赛季不存在，先建档再绑赛事');
   if (seasonRow.status === 'settled') throw new HttpError(409, '这个赛季已经结算，不能再绑赛事');
+  if (tournament.clubSeason !== null && tournament.clubSeason !== season) {
+    throw new HttpError(409, `赛事属于 S${tournament.clubSeason}，不能绑到 S${season}`);
+  }
+  if (tournament.clubSeason !== null && tournament.competitionType === null) {
+    throw new HttpError(409, '赛事还没标竞赛类型，不能绑定');
+  }
+  if (tournament.clubSeason === null && tournament.competitionType !== null) {
+    throw new HttpError(409, '赛事还没挂到赛季，不能绑定');
+  }
+  if (tournament.competitionType !== null && tournament.competitionType !== competitionType) {
+    throw new HttpError(409, `赛事类型是 ${tournament.competitionType}，不能按 ${competitionType} 绑定`);
+  }
 
   const audit = createAuditStatement(c.env.DB);
   try {
@@ -126,6 +168,74 @@ app.post('/seasons/:id/bind-tournament', async (c) => {
     throw err;
   }
   return c.json<BindTournamentResult>({ ok: true, tournament: { id: tournament.id, name: tournament.name } });
+});
+
+// 自动绑定本赛季赛事（Tour 0049）：只补 season.club_season 指向本季、且类型一致的赛事。
+// 已绑同类型算 existing；类型/赛季冲突和未标类型分别回给前端，不因单条冲突 500。
+app.post('/seasons/:id/sync-tournaments', async (c) => {
+  const user = await requireAdmin(c.env, c.req.raw, 'club.registrations.manage');
+  const season = Number(c.req.param('id'));
+  if (!Number.isInteger(season) || season <= 0) throw new HttpError(400, 'season 应为正整数');
+
+  const seasonRow = await c.env.DB.prepare('SELECT status FROM seasons WHERE season = ?').bind(season).first<{ status: string }>();
+  if (!seasonRow) throw new HttpError(404, '赛季不存在，先建档');
+  if (seasonRow.status === 'settled') throw new HttpError(409, '这个赛季已经结算，不能再绑赛事');
+
+  let rows: { id: number; competition_type: string | null }[];
+  try {
+    const result = await c.env.TOUR_DB.prepare(
+      `SELECT t.id, t.competition_type
+         FROM tournament t JOIN season s ON s.id = t.season_id
+        WHERE s.club_season = ? ORDER BY t.id`,
+    )
+      .bind(season)
+      .all<{ id: number; competition_type: string | null }>();
+    rows = result.results;
+  } catch (err) {
+    if (isLegacyTourSchemaError(err)) {
+      throw new HttpError(409, '赛事系统还没升级到 0049（缺赛季归属/赛事类型），暂时不能自动绑定');
+    }
+    throw err;
+  }
+
+  const out: SyncTournamentsResponse = { added: 0, existing: 0, mismatched: [], missingType: [] };
+  const audit = createAuditStatement(c.env.DB);
+  for (const t of rows) {
+    const existing = await c.env.DB.prepare(
+      'SELECT season, competition_type FROM season_tournaments WHERE tournament_id = ?',
+    )
+      .bind(t.id)
+      .first<{ season: number; competition_type: string | null }>();
+    if (existing) {
+      if (existing.season === season && existing.competition_type === t.competition_type) out.existing += 1;
+      else out.mismatched.push(`#${t.id} 已绑在 S${existing.season}（${existing.competition_type ?? '类型未标'}）`);
+      continue;
+    }
+    if (!t.competition_type) {
+      out.missingType.push(t.id);
+      continue;
+    }
+    try {
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          `INSERT INTO season_tournaments (season, tournament_id, competition_type, created_at) VALUES (?, ?, ?, ${nowSql()})`,
+        ).bind(season, t.id, t.competition_type),
+        audit({
+          actor: user.id,
+          action: 'season_bind_tournament',
+          targetType: 'season',
+          targetId: season,
+          origin: 'user',
+          after: { season, tournamentId: t.id, competitionType: t.competition_type },
+        }),
+      ]);
+      out.added += 1;
+    } catch (err) {
+      if (!String(err).includes('UNIQUE')) throw err;
+      out.mismatched.push(`#${t.id} 已被并发绑定`);
+    }
+  }
+  return c.json<SyncTournamentsResponse>(out);
 });
 
 // 某赛季的赛事绑定列表（管理端「赛季与赛事绑定」用；赛事名前端经 /tournaments 下拉映射）
