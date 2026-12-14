@@ -153,3 +153,68 @@ describe('RPT-06 归年', () => {
     expect(tournamentYear(b)).toEqual({ year: 2024, fallback: true });
   });
 });
+
+describe('RPT-07 球队复盘与年度报告', () => {
+  it('球队战绩/主客/近况/球员/伤停/narrative', async () => {
+    const { buildTeamReport } = await import('../src/core/reports/team.ts');
+    const b = makeElimBundle();
+    b.injuries = [{ teamId: 1, playerName: '甲伤', injuryName: '拉伤', matchesOut: 2 }];
+    const t = buildTeamReport(b, 1, { id: 11, name: '甲俱乐部' });
+    expect(t.rank).toBe(1);
+    expect(t.record).toEqual({ played: 2, won: 2, drawn: 0, lost: 0, gf: 4, ga: 1, gd: 3 });
+    expect(t.splits.home).toEqual({ played: 2, won: 2, drawn: 0, lost: 0, gf: 4, ga: 1, gd: 3 });
+    expect(t.splits.away).toEqual({ played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0 });
+    expect(t.form).toEqual(['W', 'W']);
+    expect(t.players.find((p) => p.playerId === 11)?.goals).toBe(4);
+    expect(t.players.find((p) => p.playerId === 10)?.assists).toBe(2);
+    expect(t.matches).toHaveLength(2);
+    expect(t.matches[0]).toMatchObject({ opponent: { teamId: 2 }, score: '2:0', result: 'W', label: '第 1 轮' });
+    expect(t.injuries).toEqual([{ playerName: '甲伤', injuryName: '拉伤', matchesOut: 2 }]);
+    expect(t.narrative).toContain('第 1 名');
+    expect(t.narrative).toContain('2 胜 0 平 0 负');
+    expect(t.narrative).toContain('甲锋');
+    expect(t.narrative).toContain('甲俱乐部');
+  });
+
+  it('RPT-08 无事件/无伤停时 narrative 不出现空括号或 undefined', async () => {
+    const { buildTeamReport } = await import('../src/core/reports/team.ts');
+    const t = buildTeamReport(makeTwoLegFinalBundle(false), 1, { id: 11, name: '甲俱乐部' });
+    expect(t.players).toEqual([]);
+    expect(t.injuries).toEqual([]);
+    expect(t.narrative).not.toMatch(/undefined|null|（）/);
+    expect(t.narrative).toContain('第 1 名');
+  });
+
+  it('年度报告：跨赛事合并球员、clubOfYear 与 coverage', async () => {
+    const { buildAnnualReport } = await import('../src/core/reports/annual.ts');
+    const { mkEvent } = await import('./reports-fixtures.ts');
+    const b1 = makeElimBundle();
+    const b2 = makeElimBundle();
+    b2.tournament = { ...b2.tournament, id: 9, name: 'S9 超级杯' };
+    b2.events.push(mkEvent(999, 4, 1, 11, 'goal'));
+    const r1 = buildTournamentReport(b1);
+    const r2 = buildTournamentReport(b2);
+    const a = buildAnnualReport(2026, [
+      { report: r1, bundle: b1 },
+      { report: r2, bundle: b2 },
+    ]);
+    expect(a.tournaments).toHaveLength(2);
+    expect(a.numbers).toEqual({
+      tournaments: 2,
+      matches: 8,
+      goals: 21,
+      goalsPerMatch: 2.63,
+      penalties: 2,
+      redCards: 2,
+    });
+    expect(a.topScorers[0]).toMatchObject({ playerId: 11, goals: 9 });
+    expect(a.clubOfYear).toMatchObject({ titles: 2, wins: 4, winRate: 1 });
+    expect(a.clubOfYear?.club.name).toBe('甲');
+    expect(a.playerOfYear).toMatchObject({ name: '甲锋', goals: 9 });
+    expect(a.coverage.tournamentsWithoutDates).toBe(0);
+
+    const b3 = makeYearBundle({ id: 5, createdAt: '2026-02-01T00:00:00.000Z', finishedAt: null });
+    const a3 = buildAnnualReport(2026, [{ report: buildTournamentReport(b3), bundle: b3 }]);
+    expect(a3.coverage.tournamentsWithoutDates).toBe(1);
+  });
+});
