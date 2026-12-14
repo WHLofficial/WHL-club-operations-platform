@@ -182,6 +182,7 @@ const MIGRATION_FILES = [
   '0095_player_model_value.sql',
   '0096_window_close_runs.sql',
   '0097_window_close_notifications.sql',
+  '0098_report_snapshots.sql',
 ];
 
 export function applyMigrations(sqlite: DatabaseSync, upTo?: string): void {
