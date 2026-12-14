@@ -128,7 +128,7 @@ describe('notificationLink：健壮性与全覆盖', () => {
     expect(notificationLink({ template: 'result_confirmed', clubId: null, ref: weird })).toBeNull();
   });
 
-  it('三十个模板逐条有确定落点：八个类目各自兜底，无一为 undefined', () => {
+  it('全部模板逐条有确定落点：九个类目各自兜底，无一为 undefined', () => {
     const seen = new Set<string>();
     for (const [template, meta] of Object.entries(NOTIFY_META)) {
       const linked = notificationLink({ template, clubId: 9, ref: null });
@@ -136,7 +136,7 @@ describe('notificationLink：健壮性与全覆盖', () => {
       expect(linked!.length).toBeGreaterThan(0);
       seen.add(meta.category);
     }
-    expect([...seen].sort()).toEqual(['activation', 'event', 'growth', 'naming', 'offer', 'result', 'shop', 'window']);
+    expect([...seen].sort()).toEqual(['activation', 'event', 'growth', 'naming', 'offer', 'report', 'result', 'shop', 'window']);
   });
 
   it('offerBoxOf 只认三枚「买方单收」模板', () => {

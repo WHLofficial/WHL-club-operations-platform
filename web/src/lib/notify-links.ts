@@ -19,6 +19,8 @@ export interface NotifyLinkItem {
   template: string;
   clubId: number | null;
   ref: NotifyRef | null;
+  /** v6.90.0：worker 生成的完整落点（报告类目用）；以 /reports/ 开头时优先于一切推断。 */
+  href?: string | null;
 }
 
 /** 报价类的箱位（in 我收到的 / out 我送出的）。 */
@@ -37,6 +39,7 @@ function offerListLink(template: string): string {
  */
 export function notificationLink(item: NotifyLinkItem): string | null {
   const { template, clubId, ref } = item;
+  if (item.href && item.href.startsWith('/reports/')) return item.href;
   // v6.53.0 场馆经营：两条开窗/档期提醒按模板名落到独立的 /venue 页（类目仍是 window，
   // 但不能走 case 'window' 的 /clubs/:id?tab=desk，那会把 window_signals / sea_* 一起带偏）。
   // 放在 categoryOf 之前：落点只依赖模板名，不依赖 NOTIFY_META 的同步时序。
@@ -55,6 +58,8 @@ export function notificationLink(item: NotifyLinkItem): string | null {
         return NEGO_TEMPLATES.has(template)
           ? '/market/desk?tab=nego'
           : `${offerListLink(template)}&offer=${ref.id}`;
+      case 'report':
+        return '/reports';
     }
   }
 
@@ -75,5 +80,7 @@ export function notificationLink(item: NotifyLinkItem): string | null {
     case 'naming':
       // 冠名市场在消费中心的「球场与冠名」页签，不在俱乐部只读场馆页
       return '/shop?tab=venue';
+    case 'report':
+      return '/reports';
   }
 }

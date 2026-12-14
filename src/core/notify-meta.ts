@@ -11,7 +11,8 @@ export type NotifyCategoryId =
   | 'event'
   | 'naming'
   | 'shop'
-  | 'window';
+  | 'window'
+  | 'report';
 
 export interface NotifyCategory {
   id: NotifyCategoryId;
@@ -30,13 +31,19 @@ export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = [
   { id: 'event', name: '事件', tone: 'orange' },
   { id: 'naming', name: '命名', tone: 'purple' },
   { id: 'shop', name: '商城', tone: 'red' },
+  { id: 'report', name: '报告', tone: 'green' },
   { id: 'window', name: '窗口', tone: 'gray' },
 ];
+
+/** 站内信分级（v6.90.0）：high = 走弹窗通道；normal = 收件篮（默认）；silent = 静默不提示。 */
+export type NotifyPopupLevel = 'high' | 'normal' | 'silent';
 
 export interface NotifyMeta {
   /** 徽章文案（4 字，同一模板恒同一枚） */
   label: string;
   category: NotifyCategoryId;
+  /** 分层分级：缺省视为 'normal'（既有 50 个模板零改动）；本期没有 high 模板，弹窗不生效。 */
+  popup?: NotifyPopupLevel;
 }
 
 /** 44 个模板一一对应一枚徽章（原始模板名走徽章 title，不丢信息）。 */
@@ -101,7 +108,16 @@ export const NOTIFY_META: Record<string, NotifyMeta> = {
   demand_deadline: { label: '要求临近', category: 'offer' },
   demand_resolved: { label: '要求了结', category: 'offer' },
   demand_rejected_public: { label: '放行通告', category: 'offer' },
+  // v6.90.0 数据报告中心：三模板同属 report 类目，默认 normal（不弹窗）
+  report_tournament_ready: { label: '赛事报告', category: 'report' },
+  report_team_ready: { label: '球队复盘', category: 'report' },
+  report_annual_ready: { label: '年度报告', category: 'report' },
 };
+
+/** 某分级下的全部模板（弹窗通道查 high；本期 base 为 [] ⇒ 端点恒返回 null）。 */
+export function templatesWithPopup(level: NotifyPopupLevel): string[] {
+  return Object.keys(NOTIFY_META).filter((t) => (NOTIFY_META[t].popup ?? 'normal') === level);
+}
 
 /** 未知模板 ⇒ null（前端退化：无修饰色徽章 + 原始模板名 + 不可点）。 */
 export function categoryOf(template: string): NotifyCategoryId | null {
@@ -117,7 +133,7 @@ export function templatesOf(id: NotifyCategoryId): string[] {
   return Object.keys(NOTIFY_META).filter((t) => NOTIFY_META[t].category === id);
 }
 
-export type NotifyRefType = 'offer' | 'player' | 'shop_order';
+export type NotifyRefType = 'offer' | 'player' | 'shop_order' | 'report';
 
 export interface NotifyRef {
   type: NotifyRefType;
@@ -152,6 +168,10 @@ export function notificationRefOf(template: string, data: Record<string, unknown
   if (meta.category === 'shop') {
     const id = refId(data.orderId);
     return id === null ? null : { type: 'shop_order', id };
+  }
+  if (meta.category === 'report') {
+    const id = refId(data.reportId);
+    return id === null ? null : { type: 'report', id };
   }
   return null;
 }

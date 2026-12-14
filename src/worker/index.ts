@@ -37,6 +37,7 @@ import { expireDemands, ensureCurrentWindowDemands, type DemandTickResult, type 
 import { runExpiryTick, type ExpirySummary } from './expiry-ops.ts';
 import { openReservedPromotions } from './promotion.ts';
 import { runVenueReminderTick } from './venue-reminders.ts';
+import { runReportTick } from './reports/tick.ts';
 import opsRoutes from './routes/ops-schedule.ts';
 
 const app = new Hono<{ Bindings: Env }>();
@@ -327,6 +328,8 @@ async function scheduledTick(_event: unknown, env: Env, _ctx: { waitUntil(p: Pro
     'club-settle-tick',
     async () => {
       const tick = await runSettleTick(env);
+      // v6.90.0 数据报告中心：独立 try/catch，失败不阻塞结算也不触发公开缓存 purge
+      await runReportTick(env);
       if (!('expired' in tick.events) || !tickChanged(tick, tick.events, tick.expiry, tick.xpRetry)) return;
       await purgePublicCaches(env).catch(() => {});
     },
