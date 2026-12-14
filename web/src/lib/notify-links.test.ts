@@ -148,3 +148,26 @@ describe('notificationLink：健壮性与全覆盖', () => {
     expect(offerBoxOf('result_confirmed')).toBe('in');
   });
 });
+
+describe('v6.90.0 报告类通知落点', () => {
+  const rep: NotifyRef = { type: 'report', id: 3 };
+  it('payload.href（/reports/ 前缀）优先，逐类正确', () => {
+    expect(
+      notificationLink({ template: 'report_tournament_ready', clubId: 5, ref: rep, href: '/reports/tournament/9' }),
+    ).toBe('/reports/tournament/9');
+    expect(
+      notificationLink({ template: 'report_team_ready', clubId: 5, ref: rep, href: '/reports/club/11/1' }),
+    ).toBe('/reports/club/11/1');
+    expect(
+      notificationLink({ template: 'report_annual_ready', clubId: null, ref: rep, href: '/reports/annual/2025' }),
+    ).toBe('/reports/annual/2025');
+  });
+
+  it('缺 href 回落 /reports；非 /reports/ 前缀的 href 不采纳', () => {
+    expect(notificationLink({ template: 'report_team_ready', clubId: 5, ref: rep })).toBe('/reports');
+    expect(notificationLink({ template: 'report_annual_ready', clubId: null, ref: null })).toBe('/reports');
+    expect(
+      notificationLink({ template: 'report_annual_ready', clubId: null, ref: null, href: 'https://evil.example/x' }),
+    ).toBe('/reports');
+  });
+});

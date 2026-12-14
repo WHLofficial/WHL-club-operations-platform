@@ -23,6 +23,7 @@ import shopRoutes from './routes/shop.ts';
 import squadsRoutes from './routes/squads.ts';
 import fixturesRoutes from './routes/fixtures.ts';
 import notificationsRoutes from './routes/notifications.ts';
+import reportsRoutes from './routes/reports.ts';
 import adminRoutes from './routes/admin/index.ts';
 import authRoutes from './routes/auth.ts';
 import mediaRoutes from './routes/media.ts';
@@ -118,6 +119,8 @@ app.route('/api', squadsRoutes);
 // 场次天气/球场/上座公开只读面（v6.15.0）：预留向赛事平台展示的契约接口
 app.route('/api', fixturesRoutes);
 app.route('/api', notificationsRoutes);
+// 数据报告中心（v6.90.0）：公开列表/详情 + 私有球队复盘
+app.route('/api', reportsRoutes);
 app.route('/api', authRoutes);
 // 媒体读取（v3.4.0）：镜像比赛系统的公开媒体路由，只读不写、不碰 D1（队徽/封面图同源取）
 app.route('/api/media', mediaRoutes);
