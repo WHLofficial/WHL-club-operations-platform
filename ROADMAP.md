@@ -152,6 +152,8 @@
 
 **验收（实测）**：见 CHANGELOG v6.90.0「Verified」。
 
+**评审（superpowers-reviewer，整分支 `5a44314..d508c54`）**：Spec 载荷口径全部 ✅；0 Critical / 5 Important / 9 Minor。5 条 Important 已修（`0d3bd83`，先写失败测试再修）：① 淘汰赛名次改按出局轮次（`elimRankMap`：半决赛负者并列 3、八强负者并列 5、季军赛分 3/4，判不出晋级方记 null，不用积分榜兜底）；② 年度 `moments` 改为各赛事只取 `topMatches[0]` 后按分差→总进球排序取前 5；③ `teamCount` 只计主赛上过场的队（排除资格赛/次级组专属队，夹具补资格赛专属队）；④ 两个时间炸弹测试（tick 年度、web 报告中心默认年）改为按 `new Date().getUTCFullYear()-1` 动态取年；⑤ 伤停加载核对真实 TOUR_DB schema 后恢复按本赛事阶段范围化查询（`injury`/`injury_miss`/`match` JOIN，去掉全表查询与静默 catch）。Minor 9 条只登记不改（外层 try/catch 缺失、首次通知入队失败不重试、快照 as 强转无 schemaVersion 校验、私有组无 loading、clubOfYear 标签、陈旧文案、0 场次空报告、助攻口径与 RT-12 测试缺口、UI 测试 mock hooks）。
+
 **待办**：未 push、未 deploy；上线前需对生产 apply 迁移 `0098`（顺序：迁移 → push → 部署 → 等下一 tick 静默回填 → 回读 `/api/reports`）。
 
 ---

@@ -23,8 +23,8 @@
 
 **Verified**
 - `npm run typecheck` 干净；`npm run build` 成功（仅 chunk 体积提示）。
-- `npx vitest run` 全量 232 文件 / 3510 例全部通过（含新增 reports 用例：core 18、tick 9、routes 9、notify、web 9、report-image）。
-- 评审：见 ROADMAP v6.90.0 §评审（superpowers-reviewer）。
+- `npx vitest run` 全量 232 文件 / 3514 例全部通过（含新增 reports 用例：core、tick、routes、notify、web、report-image）。
+- 评审（superpowers-reviewer）：0 Critical / 5 Important / 9 Minor；5 条 Important 已修（`0d3bd83`，含淘汰赛名次按出局轮次、年度时刻取各赛事最佳、teamCount 排除资格赛专属队、年份测试动态化、伤停按赛事范围加载），Minor 只登记不改——详见 ROADMAP v6.90.0 §评审。
 
 ## [v6.89.0] · 赛季跟随赛事系统：公开赛季状态 + 自动绑定本赛季赛事（2026-12-12，未上线）
 
