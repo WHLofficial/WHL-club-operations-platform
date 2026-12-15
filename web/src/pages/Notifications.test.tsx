@@ -133,13 +133,13 @@ afterEach(() => {
 });
 
 describe('收件篮 · 徽章（TC-UI-01）', () => {
-  it('30 个模板各出中文 label + 类目色 + 原始模板名挂 title；未知模板退化', async () => {
+  it('33 个模板各出中文 label + 类目色 + 原始模板名挂 title；未知模板退化', async () => {
     ALL = [
       ...Object.keys(NOTIFY_META).map((t, i) => item({ id: i + 1, template: t, text: `第 ${i + 1} 条` })),
       item({ id: 99, template: 'brand_new', text: '尚未纳入元数据的模板' }),
     ];
     renderPage();
-    await waitFor(() => expect(screen.getAllByText('第 30 条').length).toBe(1));
+    await waitFor(() => expect(screen.getAllByText('第 33 条').length).toBe(1));
 
     const list = document.querySelector('.inbox-rows') as HTMLElement;
     // 配色按字面量锁（不从被测常量自证：类目挪错 / 换色都要当场红）
@@ -152,6 +152,7 @@ describe('收件篮 · 徽章（TC-UI-01）', () => {
       naming: 'purple',
       shop: 'red',
       window: 'gray',
+      report: 'green',
     };
     for (const [template, meta] of Object.entries(NOTIFY_META)) {
       const badge = within(list).getByTitle(template);
@@ -169,6 +170,7 @@ describe('收件篮 · 徽章（TC-UI-01）', () => {
       ['naming_offer', '冠名报价', 'purple'],
       ['shop_order_approved', '工单通过', 'red'],
       ['window_signals', '窗口信号', 'gray'],
+      ['report_tournament_ready', '赛事报告', 'green'],
     ];
     for (const [template, label, tone] of SPEC) {
       const badge = within(list).getByTitle(template);
@@ -256,7 +258,7 @@ describe('收件篮 · 整行跳转（TC-UI-03）', () => {
 });
 
 describe('收件篮 · 类目页签（TC-CAT-01）', () => {
-  it('页签 = 全部 + 8 类，未读数为 0 的类不显示数字，点类目写 URL ?cat= 并只渲该类', async () => {
+  it('页签 = 全部 + 9 类，未读数为 0 的类不显示数字，点类目写 URL ?cat= 并只渲该类', async () => {
     ALL = [
       item({ id: 1, template: 'offer_received', text: '报价一条', ref: { type: 'offer', id: 7 } }),
       item({ id: 2, template: 'shop_order_approved', text: '工单一条' }),
@@ -266,7 +268,7 @@ describe('收件篮 · 类目页签（TC-CAT-01）', () => {
     await ready();
 
     const tabs = document.querySelector('.seg.inbox-tabs') as HTMLElement;
-    expect(within(tabs).getAllByRole('button').length).toBe(9); // 全部 + 8 类
+    expect(within(tabs).getAllByRole('button').length).toBe(10); // 全部 + 9 类
     await waitFor(() => expect(within(tabs).getByRole('button', { name: /报价/ }).textContent).toBe('报价2'));
     expect(within(tabs).getByRole('button', { name: /全部/ }).textContent).toBe('全部4');
     // 商城/成长等类目未读为 0 ⇒ 只有类目名，不带数字

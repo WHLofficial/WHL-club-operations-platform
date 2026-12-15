@@ -289,11 +289,12 @@ describe('v6.88.1 B3 outbox · TC-B3-01 表结构锁', () => {
     const replay = await db.batch(stageCloseNotificationStatements(db, 1, [item]));
     expect(replay.map((r) => r.meta.changes ?? 0)).toEqual([0]);
     expect(sqlGet<{ n: number }>(sqlite, 'SELECT COUNT(*) AS n FROM window_close_notifications')).toMatchObject({ n: 1 });
-    // 断言 4：tests/d1.ts MIGRATION_FILES 末条 === 0097（照 TC-MIG-03 口径的源码文本断言）
+    // 断言 4：tests/d1.ts MIGRATION_FILES 末条 === 0098（v6.90.0 在 0097 之后追加了 report_snapshots；照 TC-MIG-03 口径的源码文本断言）
     const d1Src = readFileSync('tests/d1.ts', 'utf8');
     const filesBody = /const MIGRATION_FILES = \[([\s\S]*?)\];/.exec(d1Src)?.[1] ?? '';
     const files = [...filesBody.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    expect(files.at(-1)).toBe('0097_window_close_notifications.sql');
+    expect(files.at(-1)).toBe('0098_report_snapshots.sql');
+    expect(files).toContain('0097_window_close_notifications.sql');
   });
 
   it('B3 前置闸 · evolveSatisfactionForClub 造数口径不空转（计划 §1.1 第 7 步：delta>0 且 to≠from）', async () => {

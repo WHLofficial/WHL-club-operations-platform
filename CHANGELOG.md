@@ -4,6 +4,28 @@
 
 各版本的裁决、交付清单与验收数字见 [ROADMAP.md](./ROADMAP.md)。
 
+## [v6.90.0] · 数据报告中心：赛事收官 / 球队复盘 / 年度报告 + 站内信弹窗预留（2026-12-15，未上线）
+
+**Added**
+- 迁移 `0098_report_snapshots.sql`：`report_snapshots`（kind/scope_key/tournament_id/year/title/payload/fingerprint/generated_at/notified_at，UNIQUE(kind,scope_key)）+ `report_meta`（首启静默标记）；`tests/d1.ts` 迁移清单追加。
+- 契约 `src/contract/reports.ts`：`ReportKind` / `ReportListItem` / `ReportListResponse` / `ReportDetailResponse<T>` / 三类 payload / `ReportPopupItem` / `ReportPopupResponse`；`web/src/lib/api.ts` 只 re-export。
+- 纯函数 builder `src/core/reports/`：`buildTournamentReport`（主赛/次级组/资格赛分层、淘汰赛与纯循环领奖台、两回合总比分与次回合点球、射手/助攻/纪律/之最/轮次趋势）、`buildTeamReport`（战绩/主客/近 5 场/球员/伤停/narrative）、`buildAnnualReport`（跨赛事按 playerId 合并、clubOfYear、coverage）。
+- 生成 tick `src/worker/reports/`：`runReportTick` 接在 `scheduledTick` 的 `runSettleTick` 之后；只认 `archived` 且全部场次结束的绑定赛事；指纹含全部事件字段；首启静默回填；年度只生成上一年；赛事间失败隔离。
+- 报告路由 `src/worker/routes/reports.ts`：公开 `GET /api/reports`、`/api/reports/tournament/:id`、`/api/reports/annual/:year`（`assertPublicRate` + `cachedJson`）；私有 `GET /api/reports/mine`、`/api/reports/club/:clubId/:tournamentId`（本队教练/admin，no-store）；`src/lib/cache-policy.ts` 新增公开 scope `reports`（TTL 5 分钟）。
+- 站内信：新类目 `report`（第 9 类）+ 模板 `report_tournament_ready` / `report_team_ready` / `report_annual_ready`；`NotifyMeta.popup` 字段 + `templatesWithPopup` + `GET /api/notifications/popup`（本期无 `high` 模板 → 恒 `{item:null}`）；通知 payload 持久化 `href` 并透传到列表（`NotificationItem.href`）；`web/src/components/NotificationPopup.tsx` 挂载即空壳。
+- 前端 `web/src/pages/reports/`：报告中心（年度切换、三组卡片、登录后显示球队复盘组）与赛事/球队/年度三详情页（403/404/空态）；`web/src/lib/report-image.ts` 原生 canvas 1080×1920 长图；TopBar 增「报告中心」入口；`/reports` 四条路由。
+- 文档：`docs/superpowers/specs/2026-12-14-data-report-center-design.md`、`docs/superpowers/plans/2026-12-14-data-report-center.md`、`docs/test-plans/v6.90.0-data-report-center.md`。
+
+**Changed**
+- `src/worker/routes/notifications.ts`：`REF_TYPES` 加 `report`；收件篮列表项带 `href`（`/reports/` 前缀才透传，其余 null）。
+- `web/src/lib/notify-links.ts`：报告类目落点 `/reports`，payload 带 `/reports/` 前缀的 `href` 优先。
+- 源码锁同步：契约导出面 273→306 声明 / 7 转发 / 280→313 re-export（含 `reports.ts`）；`PUBLIC_SCOPES` 5→6（`reports`）；顶栏带 aria-label 项 7→8；`NOTIFY_META` 50→53 模板 / 8→9 类目；收件篮 UI 锁 30→33 模板、9→10 页签；`MIGRATION_FILES` 末条 0097→0098。
+
+**Verified**
+- `npm run typecheck` 干净；`npm run build` 成功（仅 chunk 体积提示）。
+- `npx vitest run` 全量 232 文件 / 3510 例全部通过（含新增 reports 用例：core 18、tick 9、routes 9、notify、web 9、report-image）。
+- 评审：见 ROADMAP v6.90.0 §评审（superpowers-reviewer）。
+
 ## [v6.89.0] · 赛季跟随赛事系统：公开赛季状态 + 自动绑定本赛季赛事（2026-12-12，未上线）
 
 **Added**
