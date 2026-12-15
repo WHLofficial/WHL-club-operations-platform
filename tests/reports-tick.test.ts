@@ -198,14 +198,13 @@ describe('RT-04/05 常规生成与幂等', () => {
 });
 
 describe('RT-08/09 年度报告', () => {
-  it('表为空只生成上一年（2025）；无上一年赛事则不生成；重复 tick 不新增', async () => {
+  it('表为空只生成上一年；无上一年赛事则不生成；重复 tick 不新增', async () => {
     const fx = freshEnv();
     seedWorld(fx);
-    fx.tour.exec("UPDATE match SET finished_at = '2025-06-01T10:00:00Z'");
-    fx.tour.exec("UPDATE match SET finished_at = '2025-06-05T10:00:00Z' WHERE id = 2");
-    markInitialized(fx.sqlite);
     const targetYear = new Date().getUTCFullYear() - 1;
-    expect(targetYear).toBe(2025);
+    fx.tour.exec(`UPDATE match SET finished_at = '${targetYear}-06-01T10:00:00Z'`);
+    fx.tour.exec(`UPDATE match SET finished_at = '${targetYear}-06-05T10:00:00Z' WHERE id = 2`);
+    markInitialized(fx.sqlite);
     await runReportTick(fx.env);
     const annual = snaps(fx.sqlite).filter((r) => r.kind === 'annual');
     expect(annual).toHaveLength(1);
@@ -220,7 +219,8 @@ describe('RT-08/09 年度报告', () => {
   it('上一年没有赛事时不生成空年度报告', async () => {
     const fx = freshEnv();
     seedWorld(fx);
-    fx.tour.exec("UPDATE match SET finished_at = '2024-06-01T10:00:00Z'");
+    const olderYear = new Date().getUTCFullYear() - 2;
+    fx.tour.exec(`UPDATE match SET finished_at = '${olderYear}-06-01T10:00:00Z'`);
     markInitialized(fx.sqlite);
     await runReportTick(fx.env);
     expect(snaps(fx.sqlite).filter((r) => r.kind === 'annual')).toHaveLength(0);
@@ -244,5 +244,27 @@ describe('RT-11 失败隔离与首启静默保持', () => {
     expect(res2.generated).toBeGreaterThan(0);
     expect(notifCount(fx.sqlite)).toBe(0);
     for (const r of snaps(fx.sqlite)) expect(r.notified_at).not.toBeNull();
+  });
+});
+
+describe('RT-12 伤停按本赛事范围加载', () => {
+  it('只统计本赛事场次的缺阵；其他赛事的缺阵不出现', async () => {
+    const fx = freshEnv();
+    seedWorld(fx);
+    fx.tour.exec(`
+      INSERT INTO match (id, tournament_id, stage_id, round, slot, leg, home_entry_id, away_entry_id, winner_entry_id, score_home, score_away, status, finished_at, created_at) VALUES
+        (99, 2, 9, 1, 1, NULL, 1, 2, 1, 1, 0, 'finished', '2026-06-01T10:00:00Z', '2026-05-02T00:00:00Z');
+      INSERT INTO injury (id, team_id, player_id, injury_name) VALUES
+        (1, 1, 10, '拉伤'), (2, 1, 10, '感冒'), (3, 2, 20, '扭伤');
+      INSERT INTO injury_miss (id, injury_id, match_id) VALUES
+        (1, 1, 1), (2, 1, 2), (3, 2, 99), (4, 3, 99);
+    `);
+    await runReportTick(fx.env);
+    const row = snaps(fx.sqlite).find((r) => r.kind === 'team' && r.scope_key === 'team:1:1');
+    expect(row).toBeTruthy();
+    const payload = JSON.parse(row!.payload) as {
+      injuries: { playerName: string; injuryName: string; matchesOut: number }[];
+    };
+    expect(payload.injuries).toEqual([{ playerName: '甲锋', injuryName: '拉伤', matchesOut: 2 }]);
   });
 });

@@ -4,13 +4,17 @@ import { buildTournamentReport } from './tournament.ts';
 import {
   computeStandings,
   entryTeamIdMap,
+  groupTies,
+  isBye,
   isFinished,
   isMainStage,
   isRedEvent,
   isYellowEvent,
+  sortStages,
   teamRefOf,
+  tieWinner,
 } from './shared.ts';
-import type { TournamentBundle } from './types.ts';
+import type { MatchRow, TournamentBundle } from './types.ts';
 
 function emptyRecord(): TeamRecord {
   return { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0 };
@@ -33,6 +37,67 @@ function addResult(r: TeamRecord, gf: number, ga: number): 'W' | 'D' | 'L' {
   return 'D';
 }
 
+/**
+ * 淘汰赛名次：按出局轮次定（半决赛负者并列 3，八强负者并列 5；季军赛分出 3/4）。
+ * 判不出晋级方的对局，两队都记 null——不用积分榜兜底，宁可留空不猜。
+ */
+function elimRankMap(bundle: TournamentBundle, entryTeamId: Map<number, number>): Map<number, number | null> {
+  const out = new Map<number, number | null>();
+  const elimStages = sortStages(bundle.stages).filter((s) => isMainStage(s) && s.kind === 'elim');
+  if (elimStages.length === 0) return out;
+  const stage = elimStages[elimStages.length - 1];
+  const real = bundle.matches.filter((m) => m.stageId === stage.id && !isBye(m));
+  const ties = [...groupTies(real).values()];
+  if (ties.length === 0) return out;
+  const isThird = (rows: MatchRow[]): boolean => rows.some((r) => r.note === '季军赛');
+  const bracket = ties.filter((rows) => !isThird(rows));
+  const third = ties.filter(isThird);
+  const teamsOf = (rows: MatchRow[]): number[] => {
+    const ids = new Set<number>();
+    for (const m of rows) {
+      if (m.homeEntryId !== null) ids.add(m.homeEntryId);
+      if (m.awayEntryId !== null) ids.add(m.awayEntryId);
+    }
+    return [...ids].map((id) => entryTeamId.get(id)).filter((t): t is number => t !== undefined);
+  };
+  const infos = bracket.map((rows) => ({
+    round: Math.max(...rows.map((m) => m.round)),
+    teams: teamsOf(rows),
+    winner: tieWinner(rows),
+  }));
+  const finalRound = Math.max(...infos.map((i) => i.round));
+  const survivorsAfter = (round: number): number => {
+    const set = new Set<number>();
+    for (const i of infos) if (i.round > round) for (const t of i.teams) set.add(t);
+    return set.size;
+  };
+  for (const info of infos) {
+    const winnerTeam = info.winner !== null ? entryTeamId.get(info.winner) : undefined;
+    if (winnerTeam === undefined) {
+      for (const t of info.teams) out.set(t, null);
+      continue;
+    }
+    if (info.round === finalRound) {
+      out.set(winnerTeam, 1);
+      for (const t of info.teams) if (t !== winnerTeam) out.set(t, 2);
+    } else {
+      for (const t of info.teams) if (t !== winnerTeam) out.set(t, 1 + survivorsAfter(info.round));
+    }
+  }
+  for (const rows of third) {
+    const teams = teamsOf(rows);
+    const w = tieWinner(rows);
+    const wt = w !== null ? entryTeamId.get(w) : undefined;
+    if (wt === undefined) {
+      for (const t of teams) if (!out.has(t)) out.set(t, null);
+    } else {
+      out.set(wt, 3);
+      for (const t of teams) if (t !== wt) out.set(t, 4);
+    }
+  }
+  return out;
+}
+
 export function buildTeamReport(
   bundle: TournamentBundle,
   teamId: number,
@@ -46,12 +111,14 @@ export function buildTeamReport(
   );
   const myMatchIds = new Set(myMatches.map((m) => m.id));
 
-  // ---- 名次：领奖台前三优先；其余按主赛积分榜名次；都取不到 null ----
+  // ---- 名次：领奖台前三优先；淘汰赛其余按出局轮次；循环赛按主赛积分榜；都取不到 null ----
   const report = buildTournamentReport(bundle);
+  const elimRanks = elimRankMap(bundle, entryTeamId);
   let rank: number | null = null;
   if (report.podium.champion?.teamId === teamId) rank = 1;
   else if (report.podium.runnerUp?.teamId === teamId) rank = 2;
   else if (report.podium.third?.teamId === teamId) rank = 3;
+  else if (elimRanks.has(teamId)) rank = elimRanks.get(teamId) ?? null;
   else {
     const standings = computeStandings(
       bundle.entries,

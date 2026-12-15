@@ -169,7 +169,21 @@ export function buildAnnualReport(year: number, parts: AnnualPart[]): AnnualRepo
       }
     : null;
 
-  const moments = parts.flatMap(({ report }) => report.topMatches).slice(0, 5);
+  // 年度时刻：每个赛事只取最精彩的一场（topMatches[0]），再按分差 → 总进球排序取前 5
+  const marginTotal = (score: string): { margin: number; total: number } => {
+    const [a, b] = score.split(':').map(Number);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return { margin: 0, total: 0 };
+    return { margin: Math.abs(a - b), total: a + b };
+  };
+  const moments = parts
+    .map(({ report }) => report.topMatches[0])
+    .filter((m): m is NonNullable<typeof m> => m != null)
+    .sort((a, b) => {
+      const ra = marginTotal(a.score);
+      const rb = marginTotal(b.score);
+      return rb.margin - ra.margin || rb.total - ra.total || a.matchId - b.matchId;
+    })
+    .slice(0, 5);
   const coverage = {
     tournamentsWithoutDates: parts.filter(({ bundle }) => tournamentYear(bundle).fallback).length,
   };

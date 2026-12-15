@@ -365,7 +365,18 @@ export function buildTournamentReport(bundle: TournamentBundle): TournamentRepor
   }
   const roundTrend: RoundTrendPoint[] = [...trendMap.values()].sort((a, b) => a.round - b.round);
 
-  const teamIds = new Set(bundle.entries.map((e) => e.teamId));
+  // teamCount 只算主赛上过场的队（资格赛专属队、次级组专属队不计）
+  const mainEntryIds = new Set<number>();
+  for (const m of bundle.matches) {
+    if (!mainIds.has(m.stageId)) continue;
+    if (m.homeEntryId !== null) mainEntryIds.add(m.homeEntryId);
+    if (m.awayEntryId !== null) mainEntryIds.add(m.awayEntryId);
+  }
+  const teamIds = new Set<number>();
+  for (const entryId of mainEntryIds) {
+    const teamId = entryTeamId.get(entryId);
+    if (teamId !== undefined) teamIds.add(teamId);
+  }
   const championPath =
     championEntry !== null && finishedElim.length > 0
       ? championPathSteps(championEntry, finishedElim, bundle.teams, entryTeamId)

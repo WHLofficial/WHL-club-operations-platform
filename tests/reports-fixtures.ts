@@ -138,13 +138,17 @@ export function makeGroupBundle(): TournamentBundle {
   };
 }
 
-/** 主赛（循环）+ 次级组（round_robin + config.source）+ 资格赛：验证 streams 与排除规则。 */
+/** 主赛（循环）+ 次级组（round_robin + config.source）+ 资格赛：验证 streams 与排除规则；队 5 是资格赛专属队（RPT-05）。 */
 export function makeSecondaryBundle(): TournamentBundle {
   const base = makeGroupBundle();
+  const teams = new Map(base.teams);
+  teams.set(5, { id: 5, name: '戊', clubId: null });
   const secondaryMatch = mkMatch({ id: 20, stageId: 2, round: 1, slot: 1, homeEntryId: 3, awayEntryId: 4, scoreHome: 2, scoreAway: 0, winnerEntryId: 3 });
-  const qualifierMatch = mkMatch({ id: 30, stageId: 3, round: 1, slot: 1, homeEntryId: 2, awayEntryId: 4, scoreHome: 5, scoreAway: 0, winnerEntryId: 2 });
+  const qualifierMatch = mkMatch({ id: 30, stageId: 3, round: 1, slot: 1, homeEntryId: 5, awayEntryId: 2, scoreHome: 5, scoreAway: 0, winnerEntryId: 5 });
   return {
     ...base,
+    teams,
+    entries: [...base.entries, { id: 5, teamId: 5, seed: null, groupId: null }],
     stages: [
       { id: 1, kind: 'round_robin', sortOrder: 1, name: null, configJson: '{"loops":2}' },
       { id: 2, kind: 'round_robin', sortOrder: 2, name: '冲刺组', configJson: '{"source":"cross"}' },
@@ -155,7 +159,7 @@ export function makeSecondaryBundle(): TournamentBundle {
       ...base.events,
       mkEvent(2001, 20, 3, 501, 'goal'),
       mkEvent(2002, 20, 3, 501, 'goal'),
-      mkEvent(3001, 30, 2, 502, 'goal'),
+      mkEvent(3001, 30, 5, 502, 'goal'),
     ],
   };
 }
@@ -201,5 +205,30 @@ export function makeYearBundle(opts: { id: number; createdAt: string; finishedAt
     ],
     events: [],
     injuries: [] as InjuryRow[],
+  };
+}
+
+/** 8 队纯淘汰赛（无季军赛）：验证名次按出局轮次而非积分榜（半决赛负者并列第 3、八强负者并列第 5）。 */
+export function makeElim8Bundle(): TournamentBundle {
+  const teams = teamMap([1, 2, 3, 4, 5, 6, 7, 8].map((n): [number, string, number | null] => [n, `队${n}`, null]));
+  const entries: EntryRow[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: n, teamId: n, seed: n, groupId: null }));
+  const matches: MatchRow[] = [
+    mkMatch({ id: 1, stageId: 1, round: 1, slot: 1, homeEntryId: 1, awayEntryId: 2, scoreHome: 3, scoreAway: 0, winnerEntryId: 1 }),
+    mkMatch({ id: 2, stageId: 1, round: 1, slot: 2, homeEntryId: 3, awayEntryId: 4, scoreHome: 3, scoreAway: 0, winnerEntryId: 3 }),
+    mkMatch({ id: 3, stageId: 1, round: 1, slot: 3, homeEntryId: 5, awayEntryId: 6, scoreHome: 3, scoreAway: 0, winnerEntryId: 5 }),
+    mkMatch({ id: 4, stageId: 1, round: 1, slot: 4, homeEntryId: 7, awayEntryId: 8, scoreHome: 3, scoreAway: 0, winnerEntryId: 7 }),
+    mkMatch({ id: 5, stageId: 1, round: 2, slot: 1, homeEntryId: 1, awayEntryId: 3, scoreHome: 1, scoreAway: 0, winnerEntryId: 1 }),
+    mkMatch({ id: 6, stageId: 1, round: 2, slot: 2, homeEntryId: 5, awayEntryId: 7, scoreHome: 10, scoreAway: 0, winnerEntryId: 5 }),
+    mkMatch({ id: 7, stageId: 1, round: 3, slot: 1, homeEntryId: 1, awayEntryId: 5, scoreHome: 2, scoreAway: 1, winnerEntryId: 1 }),
+  ];
+  return {
+    tournament: { id: 4, name: 'S9 金杯', status: 'archived', createdAt: '2026-05-01T00:00:00.000Z' },
+    stages: [{ id: 1, kind: 'elim', sortOrder: 1, name: null, configJson: '{"legs":1}' }],
+    teams,
+    entries,
+    players: playerMap([]),
+    matches,
+    events: [],
+    injuries: [],
   };
 }

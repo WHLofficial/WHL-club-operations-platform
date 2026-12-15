@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTournamentReport } from '../src/core/reports/tournament.ts';
 import { tieWinner, tournamentYear } from '../src/core/reports/shared.ts';
 import {
+  makeElim8Bundle,
   makeElimBundle,
   makeGroupBundle,
   makeSecondaryBundle,
@@ -135,7 +136,7 @@ describe('RPT-04/05 次级组只进 streams、资格赛排除', () => {
     expect(r.podium.champion?.teamId).toBe(1);
     expect(r.podium.third?.teamId).toBe(3);
   });
-  it('资格赛与次级组比分不计入 numbers', () => {
+  it('资格赛与次级组比分不计入 numbers；资格赛专属队不计入 teamCount', () => {
     expect(r.numbers.matches).toBe(6);
     expect(r.numbers.goals).toBe(12);
     expect(r.tournament.teamCount).toBe(4);
@@ -216,5 +217,53 @@ describe('RPT-07 球队复盘与年度报告', () => {
     const b3 = makeYearBundle({ id: 5, createdAt: '2026-02-01T00:00:00.000Z', finishedAt: null });
     const a3 = buildAnnualReport(2026, [{ report: buildTournamentReport(b3), bundle: b3 }]);
     expect(a3.coverage.tournamentsWithoutDates).toBe(1);
+  });
+});
+
+describe('RPT-07b 淘汰赛名次按出局轮次', () => {
+  it('8 队纯淘汰：半决赛负者并列第 3、八强负者并列第 5，不按积分榜', async () => {
+    const { buildTeamReport } = await import('../src/core/reports/team.ts');
+    const b = makeElim8Bundle();
+    const rank = (teamId: number) => buildTeamReport(b, teamId, { id: teamId, name: `俱乐部 ${teamId}` }).rank;
+    expect(rank(1)).toBe(1);
+    expect(rank(5)).toBe(2);
+    expect(rank(3)).toBe(3);
+    expect(rank(7)).toBe(3);
+    expect(rank(2)).toBe(5);
+    expect(rank(4)).toBe(5);
+    expect(rank(6)).toBe(5);
+    expect(rank(8)).toBe(5);
+  });
+
+  it('半决赛未决出晋级方时名次为 null，不用积分榜兜底', async () => {
+    const { buildTeamReport } = await import('../src/core/reports/team.ts');
+    const b = makeElim8Bundle();
+    b.matches = b.matches.map((m) =>
+      m.id === 6 || m.id === 7 ? { ...m, status: 'scheduled', scoreHome: null, scoreAway: null, winnerEntryId: null } : m,
+    );
+    expect(buildTeamReport(b, 7, { id: 7, name: '俱乐部 7' }).rank).toBeNull();
+  });
+});
+
+describe('RPT-07c 年度时刻', () => {
+  it('取各赛事最精彩一场后按分差/总进球排序，不再平铺各赛事 top5', async () => {
+    const { buildAnnualReport } = await import('../src/core/reports/annual.ts');
+    const b1 = makeGroupBundle();
+    const b2 = makeElimBundle();
+    const r1 = buildTournamentReport(b1);
+    const r2 = buildTournamentReport(b2);
+    r1.topMatches = [
+      { matchId: 11, label: 'A', score: '1:0', reason: '' },
+      { matchId: 12, label: 'B', score: '9:0', reason: '' },
+    ];
+    r2.topMatches = [
+      { matchId: 21, label: 'C', score: '7:0', reason: '' },
+      { matchId: 22, label: 'D', score: '1:1', reason: '' },
+    ];
+    const a = buildAnnualReport(2026, [
+      { report: r1, bundle: b1 },
+      { report: r2, bundle: b2 },
+    ]);
+    expect(a.moments.map((m) => m.matchId)).toEqual([21, 11]);
   });
 });

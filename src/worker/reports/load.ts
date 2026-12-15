@@ -167,26 +167,30 @@ export async function loadTournamentBundle(env: Env, tournamentId: number): Prom
     for (const p of r.results) players.set(p.id, { id: p.id, name: p.name });
   }
 
-  // 伤停（injury + injury_miss）：表结构在赛事库的历史版本里更名过，查不到就当无伤停，不让整份报告失败
-  let injuries: InjuryRow[] = [];
-  try {
+  // 伤停（injury + injury_miss）：按本赛事阶段的场次范围化，只统计在本赛事缺阵的场数
+  const stageIds = stages.map((s) => s.id);
+  const injuries: InjuryRow[] = [];
+  for (const chunk of slices(stageIds, ID_CHUNK)) {
     const r = await env.TOUR_DB.prepare(
       `SELECT i.team_id AS team_id, p.name AS player_name, i.injury_name AS injury_name, COUNT(im.id) AS matches_out
        FROM injury i
        JOIN injury_miss im ON im.injury_id = i.id
+       JOIN match m ON m.id = im.match_id
        JOIN player p ON p.id = i.player_id
+       WHERE m.stage_id IN (${chunk.map(() => '?').join(', ')})
        GROUP BY i.id`,
-    ).all<{ team_id: number | null; player_name: string; injury_name: string; matches_out: number }>();
-    injuries = r.results
-      .filter((row) => row.team_id !== null)
-      .map((row) => ({
-        teamId: row.team_id as number,
+    )
+      .bind(...chunk)
+      .all<{ team_id: number | null; player_name: string; injury_name: string | null; matches_out: number }>();
+    for (const row of r.results) {
+      if (row.team_id === null) continue;
+      injuries.push({
+        teamId: row.team_id,
         playerName: row.player_name,
-        injuryName: row.injury_name,
+        injuryName: row.injury_name ?? '',
         matchesOut: row.matches_out,
-      }));
-  } catch {
-    injuries = [];
+      });
+    }
   }
 
   return {

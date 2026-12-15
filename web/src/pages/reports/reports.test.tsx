@@ -128,20 +128,22 @@ function renderAt(path: string, el: React.ReactElement) {
 
 describe('UI-01/02 报告中心', () => {
   it('三组卡片渲染 + 年度切换 + 空态', () => {
+    const CY = new Date().getFullYear();
+    const PY = CY - 1;
     mocks.useAuth.mockReturnValue({ user: { id: 2, name: '教练', role: 'coach' } });
     mocks.useReportList.mockReturnValue(
       done({
         items: [
-          item('annual', 'annual:2025', '2025 年度报告', 2025, '/reports/annual/2025'),
-          item('tournament', 'tournament:1', 'S9 冠军杯 · 赛事收官报告', 2026, '/reports/tournament/1'),
+          item('annual', `annual:${PY}`, `${PY} 年度报告`, PY, `/reports/annual/${PY}`),
+          item('tournament', 'tournament:1', 'S9 冠军杯 · 赛事收官报告', CY, '/reports/tournament/1'),
         ],
       }),
     );
     mocks.useMineReports.mockReturnValue(
       done({
         items: [
-          item('team', 'team:1:1', '甲 · S9 冠军杯 赛季复盘', 2026, '/reports/club/11/1'),
-          item('team', 'team:1:2', '乙 · S9 冠军杯 赛季复盘', 2025, '/reports/club/12/1'),
+          item('team', 'team:1:1', '甲 · S9 冠军杯 赛季复盘', CY, '/reports/club/11/1'),
+          item('team', 'team:1:2', '乙 · S9 冠军杯 赛季复盘', PY, '/reports/club/12/1'),
         ],
       }),
     );
@@ -149,13 +151,13 @@ describe('UI-01/02 报告中心', () => {
     expect(screen.getByText('年度报告')).toBeTruthy();
     expect(screen.getByText('赛事收官')).toBeTruthy();
     expect(screen.getByText('球队复盘')).toBeTruthy();
-    // 默认当前年 2026：年度报告为空态，赛事/球队卡片在
+    // 默认当前年：年度报告为空态，赛事/球队卡片在
     expect(screen.getByText('S9 冠军杯 · 赛事收官报告')).toBeTruthy();
     expect(screen.getByText('甲 · S9 冠军杯 赛季复盘')).toBeTruthy();
     expect(screen.getByText('该年度暂无报告')).toBeTruthy();
-    // 切到 2025：年度报告与乙队复盘出现，2026 赛事卡片消失
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '2025' } });
-    expect(screen.getByText('2025 年度报告')).toBeTruthy();
+    // 切到上一年：年度报告与乙队复盘出现，今年赛事卡片消失
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: String(PY) } });
+    expect(screen.getByText(`${PY} 年度报告`)).toBeTruthy();
     expect(screen.getByText('乙 · S9 冠军杯 赛季复盘')).toBeTruthy();
     expect(screen.queryByText('S9 冠军杯 · 赛事收官报告')).toBeNull();
   });
