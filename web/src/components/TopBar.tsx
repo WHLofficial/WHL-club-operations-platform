@@ -127,6 +127,11 @@ export default function TopBar() {
             <span className="nav-tf">球队库</span>
             <span className="nav-ts">球队</span>
           </NavLink>
+          {/* 报告中心（v6.90.0）：公开可看年度/赛事收官报告，登录后多一组球队复盘 */}
+          <NavLink to="/reports" className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`} aria-label="报告中心">
+            <span className="nav-tf">报告中心</span>
+            <span className="nav-ts">报告</span>
+          </NavLink>
           {/* 转会中心（v6.23.0）：市场 / 报价 / 谈判三处入口并成一条，仍指向 /market，内部由 MarketNav 分流 */}
           {/* v6.40.2：v6.37.2 双文案只改了别的项、这一条写成裸「转会」，桌面（>640px）误显短文案；
               这里补回同款双 span——桌面显全称、≤640 显短文案（styles.css 的 .nav-tf/.nav-ts 显隐） */}

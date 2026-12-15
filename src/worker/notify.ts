@@ -200,6 +200,12 @@ export function renderNotification(template: string, data: Record<string, unknow
       return `🚫 涨薪要求没谈成：${data.source === 'lowball' ? '还价低于他的底线，视为拒绝整条要求' : '3 轮还价未达成'}。${data.player} 已提交转会申请，下个窗口他还会再提，而且直接开到市场价。`;
     case 'demand_rejected_public':
       return `📣 转会通告：「${data.club}」已明确放行 ${data.player}${data.rc != null ? `——保护期立即结束，可按违约金原价 ${data.rc} m 激活` : '——保护期立即结束'}，他挂着『不满』标记，直到离队或重签。`;
+    case 'report_tournament_ready':
+      return `📊 ${data.tournament} 的赛事收官报告已生成，去报告中心查看。`;
+    case 'report_team_ready':
+      return `📈 ${data.tournament} 的本队赛季复盘已生成，去报告中心查看。`;
+    case 'report_annual_ready':
+      return `🗓️ ${data.year} 年度报告已生成，去报告中心查看。`;
     default:
       return String(data.text ?? '');
   }
@@ -271,7 +277,7 @@ export async function queueClubNotificationEx(
             clubId,
             userId,
             template,
-            JSON.stringify({ text, ...(ref ? { ref } : {}), ...(demandId !== null ? { demandId } : {}) }),
+            JSON.stringify({ text, ...(ref ? { ref } : {}), ...(demandId !== null ? { demandId } : {}), ...(typeof data.href === 'string' ? { href: data.href } : {}) }),
           ),
       ),
       ...qqs.results.map((r) =>

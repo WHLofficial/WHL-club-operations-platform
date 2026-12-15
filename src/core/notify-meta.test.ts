@@ -29,22 +29,23 @@ describe('NOTIFY_META 与 worker 模板表', () => {
     expect(RENDER_END).toBeGreaterThan(RENDER_START);
   });
 
-  it('模板集合双向相等（50 条，无重复）', () => {
+  it('模板集合双向相等（53 条，无重复）', () => {
     // 32→33 是 v6.49.0 到期引擎（offer_deadline 等三模板）；33→37 是 v6.50.0 海捞暗标段四模板；
     // 37→39 是 v6.53.0 场馆档期两模板（venue_window_open / venue_slot_reminder）；
     // 39→43 是 v6.54.0 闹涨薪四模板（demand_created / demand_deadline / demand_resolved /
     // demand_rejected_public，设计文档 §7）；43→44 是 v6.55.0 意向单落选通知（offer_intent_lost）；
     // 44→47 是 v6.58.0 候选名单跟踪三模板（shortlist_listed / sold / released）；
-    // 47→50 是 v6.64.4 上调三模板（promotion_opened / reserved / forced）
+    // 47→50 是 v6.64.4 上调三模板（promotion_opened / reserved / forced）；
+    // 50→53 是 v6.90.0 数据报告三模板（report_tournament_ready / report_team_ready / report_annual_ready）
     const templates = renderTemplates();
-    expect(templates).toHaveLength(50);
+    expect(templates).toHaveLength(53);
     expect(new Set(templates).size).toBe(templates.length);
     expect(templates.slice().sort()).toEqual(Object.keys(NOTIFY_META).sort());
   });
 
   it('每条徽章文案非空、唯一、≤6 字', () => {
     const labels = Object.values(NOTIFY_META).map((m) => m.label);
-    expect(labels).toHaveLength(50);
+    expect(labels).toHaveLength(53);
     expect(new Set(labels).size).toBe(labels.length);
     for (const label of labels) {
       expect(label.length).toBeGreaterThan(0);
@@ -52,15 +53,15 @@ describe('NOTIFY_META 与 worker 模板表', () => {
     }
   });
 
-  it('八类类目齐全、配色类一一对应且真实存在于 styles.css', () => {
-    expect(NOTIFY_CATEGORIES).toHaveLength(8);
+  it('九类类目齐全、配色类一一对应且真实存在于 styles.css', () => {
+    expect(NOTIFY_CATEGORIES).toHaveLength(9);
     const ids = NOTIFY_CATEGORIES.map((c) => c.id);
-    expect(new Set(ids).size).toBe(8);
+    expect(new Set(ids).size).toBe(9);
     const tones = NOTIFY_CATEGORIES.map((c) => c.tone);
     expect(new Set(tones).size).toBe(8);
     // 类目顺序与配色是产品决定：按字面量锁，换色 / 挪类目都要显式改这一行
-    expect(ids).toEqual(['result', 'growth', 'offer', 'activation', 'event', 'naming', 'shop', 'window']);
-    expect(tones).toEqual(['green', 'gold', 'blue', 'sky', 'orange', 'purple', 'red', 'gray']);
+    expect(ids).toEqual(['result', 'growth', 'offer', 'activation', 'event', 'naming', 'shop', 'report', 'window']);
+    expect(tones).toEqual(['green', 'gold', 'blue', 'sky', 'orange', 'purple', 'red', 'green', 'gray']);
     const css = readFileSync('web/src/styles.css', 'utf8');
     for (const tone of tones) {
       expect(new RegExp(`\\.badge\\.${tone}\\s*\\{`).test(css), `styles.css 缺 .badge.${tone}`).toBe(true);
@@ -96,6 +97,8 @@ describe('NOTIFY_META 与 worker 模板表', () => {
         'demand_resolved',
         'demand_rejected_public',
       ],
+      // v6.90.0 数据报告中心：三模板同归 report 类目
+      report: ['report_tournament_ready', 'report_team_ready', 'report_annual_ready'],
       activation: [
         'activation_notice',
         'activation_reported',
@@ -127,8 +130,8 @@ describe('NOTIFY_META 与 worker 模板表', () => {
       ],
     };
     const members = Object.values(expected).flat();
-    expect(members).toHaveLength(50);
-    expect(new Set(members).size).toBe(50);
+    expect(members).toHaveLength(53);
+    expect(new Set(members).size).toBe(53);
     for (const [cat, list] of Object.entries(expected)) {
       expect(templatesOf(cat as NotifyCategoryId).slice().sort(), `类目 ${cat} 的成员不符`).toEqual(list.slice().sort());
     }

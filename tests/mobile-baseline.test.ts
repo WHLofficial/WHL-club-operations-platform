@@ -1073,8 +1073,8 @@ describe('v6.40.2 顶栏双文案静态锁（TC-TOPBAR-01）', () => {
       expect(item, `顶栏项「${name}」缺 .nav-tf（桌面全称）`).toContain('className="nav-tf"');
       expect(item, `顶栏项「${name}」缺 .nav-ts（≤640 短文案）`).toContain('className="nav-ts"');
     }
-    // 七项带 aria-label：我的球队 / 球员库 / 球队库 / 转会中心 / 消费中心 / 财政账本 / 管理端
-    expect(labeled.length, '带 aria-label 的顶栏项数量变了（少一项=有人把 aria-label 删了，多一项=新入口没配双文案）').toBe(7);
+    // 八项带 aria-label：我的球队 / 球员库 / 球队库 / 转会中心 / 消费中心 / 财政账本 / 管理端 / 报告中心（v6.90.0）
+    expect(labeled.length, '带 aria-label 的顶栏项数量变了（少一项=有人把 aria-label 删了，多一项=新入口没配双文案）').toBe(8);
 
     const market = labeled.find((item) => item.includes('aria-label="转会中心"'));
     expect(market, '顶栏缺 /market 项').toBeTruthy();

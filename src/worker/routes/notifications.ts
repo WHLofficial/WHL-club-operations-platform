@@ -6,12 +6,14 @@ import { Hono } from 'hono';
 import type { Env } from '../env.ts';
 import { HttpError } from '../../lib/http.ts';
 import { requireUser } from '../../lib/session.ts';
-import { categoryOf, notifyCategory, templatesOf, type NotifyCategoryId, type NotifyRefType } from '../../core/notify-meta.ts';
+import { categoryOf, notifyCategory, templatesOf, templatesWithPopup, type NotifyCategoryId, type NotifyRefType } from '../../core/notify-meta.ts';
+import { findPopupCandidate } from '../notify-popup.ts';
+import type { ReportPopupResponse } from '../../contract/reports.ts';
 
 const app = new Hono<{ Bindings: Env }>();
 
 const PAGE_SIZE = 30; // §17 硬 LIMIT 纪律
-const REF_TYPES: readonly NotifyRefType[] = ['offer', 'player', 'shop_order'];
+const REF_TYPES: readonly NotifyRefType[] = ['offer', 'player', 'shop_order', 'report'];
 
 function nowSql() {
   return "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -29,6 +31,16 @@ function categoryParam(raw: string | undefined): NotifyCategoryId | undefined {
 function categoryCond(cat: NotifyCategoryId): { sql: string; binds: string[] } {
   const templates = templatesOf(cat);
   return { sql: `template IN (${templates.map(() => '?').join(', ')})`, binds: templates };
+}
+
+/** v6.90.0：报告类通知的完整落点（worker 生成、payload.href 持久化）。 */
+function parseHref(payload: string): string | null {
+  try {
+    const href = (JSON.parse(payload) as { href?: unknown }).href;
+    return typeof href === 'string' && href.length > 0 ? href : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 老行 payload 只有 {text} ⇒ ref 为 null（前端走类目固定落点）。 */
@@ -93,6 +105,7 @@ app.get('/notifications', async (c) => {
         template: r.template,
         text,
         ref: parseRef(r.payload),
+        href: parseHref(r.payload),
         createdAt: r.created_at,
         readAt: r.read_at,
       };
@@ -125,6 +138,14 @@ app.get('/notifications/unread-count', async (c) => {
     byCategory[catId] = (byCategory[catId] ?? 0) + r.n;
   }
   return c.json({ unread, byCategory });
+});
+
+// 弹窗通道（v6.90.0 预留）：返回当前用户最早一条未读、且模板 popup='high' 的站内信。
+// 本期没有任何 high 模板 ⇒ 恒 { item: null }，机制留在配置层（改 notify-meta 一处即生效）。
+app.get('/notifications/popup', async (c) => {
+  const user = await requireUser(c.env, c.req.raw);
+  const item = await findPopupCandidate(c.env.DB, user.id, templatesWithPopup('high'));
+  return c.json<ReportPopupResponse>({ item }, 200, { 'cache-control': 'no-store' });
 });
 
 // 标已读：单条/多条（ids）或全部（all，可带 category 只清本类）；只动本人 web 行，幂等（read_at 非空不覆盖）

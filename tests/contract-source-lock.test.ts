@@ -5,11 +5,12 @@
 // 也不会告诉你某个 c.json 泛型被顺手删了；而正则扫描对重构友好——只锁「特征串在不在」，不锁行号。
 //
 // 口径说明（v6.82.0 收口实测）：
-//   - src/contract/ 没有 index.ts barrel，只有 batch1.ts…batch6.ts，故清单写死这六个文件；
-//   - 六文件的 `export interface|type Name` 声明共 273 名；另有 7 名是对 core 的
+//   - src/contract/ 没有 index.ts barrel，只有 batch1.ts…batch6.ts + reports.ts（v6.90.0 数据报告中心），
+//     故清单写死这七个文件；
+//   - 七文件的 `export interface|type Name` 声明共 306 名（v6.90.0 前 273）；另有 7 名是对 core 的
 //     `export type { Name };` 转发（TierConditionDetail / ShopPrices / VenueSlotQuote / VenueTotals /
-//     OpsEndAnchor / OpsStartAnchor / OpsState）——它们不是 api.ts 多抄的，而是「273 vs 280」
-//     差值的全部来源；契约导出面必须按「声明 ∪ 转发」算，才与 api.ts 的 280 个 re-export 逐名相等；
+//     OpsEndAnchor / OpsStartAnchor / OpsState）——它们不是 api.ts 多抄的，而是「306 vs 313」
+//     差值的全部来源；契约导出面必须按「声明 ∪ 转发」算，才与 api.ts 的 313 个 re-export 逐名相等；
 //   - TC-LOCK-08 的漂移表来自测试计划 §6/§6.8。§6.1 有一条须按实际代码订正：计划写「listing 拆掉
 //     bidCount」，实际 bidCount 留在 TransferPanelListing / MarketListing 上，MarketListingBase
 //     仍是单源并被 batch1 extends（见 batch1.ts 的 TransferPanelListing 与 batch6.ts 的
@@ -21,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACT_DIR = join(ROOT, 'src', 'contract');
-const CONTRACT_FILES = ['batch1.ts', 'batch2.ts', 'batch3.ts', 'batch4.ts', 'batch5.ts', 'batch6.ts'] as const;
+const CONTRACT_FILES = ['batch1.ts', 'batch2.ts', 'batch3.ts', 'batch4.ts', 'batch5.ts', 'batch6.ts', 'reports.ts'] as const;
 const API_TS = join(ROOT, 'web', 'src', 'lib', 'api.ts');
 const API_SRC = readFileSync(API_TS, 'utf8');
 
@@ -137,7 +138,7 @@ const SURFACE_ALL = new Map([...SURFACE.declared, ...SURFACE.forwarded]);
 // TC-LOCK-01：契约导出面 ↔ api.ts re-export 逐名对账，且 api.ts 不得手抄
 // ---------------------------------------------------------------------------
 describe('TC-LOCK-01 契约导出面与 api.ts 转发', () => {
-  it('六批契约 = 273 声明 + 7 个 core 转发；与 api.ts 的 280 个 re-export 0 缺 0 多 0 错位', () => {
+  it('七批契约 = 306 声明 + 7 个 core 转发；与 api.ts 的 313 个 re-export 0 缺 0 多 0 错位', () => {
     expect(readdirSync(CONTRACT_DIR).sort()).toEqual([...CONTRACT_FILES].sort()); // 没有 index.ts barrel
     expect(SURFACE.declared.size).toBeGreaterThan(250); // 防正则失配后空集通过
     expect(SURFACE.forwarded.size).toBe(7);

@@ -350,6 +350,37 @@ export type {
   TransferBoardRow,
 } from '../../../src/contract/batch6.ts';
 
+// 第 7 批 · 数据报告中心（v6.90.0）：契约真源 src/contract/reports.ts，web 只转发不手抄。
+export type {
+  AnnualClubOfYear,
+  AnnualNumbers,
+  AnnualPlayerOfYear,
+  AnnualReportPayload,
+  AnnualTournamentRow,
+  ChampionPathStep,
+  DisciplineRow,
+  PlayerStat,
+  ReportDetailResponse,
+  ReportKind,
+  ReportListItem,
+  ReportListResponse,
+  ReportPopupItem,
+  ReportPopupResponse,
+  RoundTrendPoint,
+  StreamResult,
+  TeamInjuryRow,
+  TeamRecord,
+  TeamRef,
+  TeamReportMatch,
+  TeamReportPayload,
+  TeamReportPlayer,
+  TeamStat,
+  TopMatch,
+  TournamentNumbers,
+  TournamentPodium,
+  TournamentReportPayload,
+} from '../../../src/contract/reports.ts';
+
 export interface MeUser {
   id: number;
   name: string;

@@ -128,7 +128,7 @@ describe('notificationLink：健壮性与全覆盖', () => {
     expect(notificationLink({ template: 'result_confirmed', clubId: null, ref: weird })).toBeNull();
   });
 
-  it('三十个模板逐条有确定落点：八个类目各自兜底，无一为 undefined', () => {
+  it('全部模板逐条有确定落点：九个类目各自兜底，无一为 undefined', () => {
     const seen = new Set<string>();
     for (const [template, meta] of Object.entries(NOTIFY_META)) {
       const linked = notificationLink({ template, clubId: 9, ref: null });
@@ -136,7 +136,7 @@ describe('notificationLink：健壮性与全覆盖', () => {
       expect(linked!.length).toBeGreaterThan(0);
       seen.add(meta.category);
     }
-    expect([...seen].sort()).toEqual(['activation', 'event', 'growth', 'naming', 'offer', 'result', 'shop', 'window']);
+    expect([...seen].sort()).toEqual(['activation', 'event', 'growth', 'naming', 'offer', 'report', 'result', 'shop', 'window']);
   });
 
   it('offerBoxOf 只认三枚「买方单收」模板', () => {
@@ -146,5 +146,28 @@ describe('notificationLink：健壮性与全覆盖', () => {
     expect(offerBoxOf('offer_received')).toBe('in');
     expect(offerBoxOf('offer_expired')).toBe('in');
     expect(offerBoxOf('result_confirmed')).toBe('in');
+  });
+});
+
+describe('v6.90.0 报告类通知落点', () => {
+  const rep: NotifyRef = { type: 'report', id: 3 };
+  it('payload.href（/reports/ 前缀）优先，逐类正确', () => {
+    expect(
+      notificationLink({ template: 'report_tournament_ready', clubId: 5, ref: rep, href: '/reports/tournament/9' }),
+    ).toBe('/reports/tournament/9');
+    expect(
+      notificationLink({ template: 'report_team_ready', clubId: 5, ref: rep, href: '/reports/club/11/1' }),
+    ).toBe('/reports/club/11/1');
+    expect(
+      notificationLink({ template: 'report_annual_ready', clubId: null, ref: rep, href: '/reports/annual/2025' }),
+    ).toBe('/reports/annual/2025');
+  });
+
+  it('缺 href 回落 /reports；非 /reports/ 前缀的 href 不采纳', () => {
+    expect(notificationLink({ template: 'report_team_ready', clubId: 5, ref: rep })).toBe('/reports');
+    expect(notificationLink({ template: 'report_annual_ready', clubId: null, ref: null })).toBe('/reports');
+    expect(
+      notificationLink({ template: 'report_annual_ready', clubId: null, ref: null, href: 'https://evil.example/x' }),
+    ).toBe('/reports');
   });
 });
