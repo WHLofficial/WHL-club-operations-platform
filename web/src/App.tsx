@@ -14,6 +14,11 @@ import Bind from './pages/Bind.tsx';
 import Ledger from './pages/Ledger.tsx';
 import Notifications from './pages/Notifications.tsx';
 import { APP_VERSION } from './lib/version.ts';
+import ReportCenter from './pages/reports/ReportCenter.tsx';
+import ReportTournament from './pages/reports/ReportTournament.tsx';
+import ReportTeam from './pages/reports/ReportTeam.tsx';
+import ReportAnnual from './pages/reports/ReportAnnual.tsx';
+import NotificationPopup from './components/NotificationPopup.tsx';
 
 // 市场五页按页拆 chunk（v2.2.0 起三页，v6.18.0 加市场情报，v6.24.0 加激活页）：在售市场/市场情报公开，海捞/激活/转会台要登录
 const MarketBoardPage = lazy(() => import('./pages/market/MarketBoardPage.tsx'));
@@ -87,6 +92,7 @@ export default function App() {
   return (
     <>
       <TopBar />
+      <NotificationPopup />
       {/* 只有管理端是懒加载 chunk，Suspense 实际只在进 /admin 时兜住首帧 */}
       <Suspense
         fallback={
@@ -191,6 +197,17 @@ export default function App() {
             element={
               <RequireUser>
                 <Notifications />
+              </RequireUser>
+            }
+          />
+          <Route path="/reports" element={<ReportCenter />} />
+          <Route path="/reports/tournament/:id" element={<ReportTournament />} />
+          <Route path="/reports/annual/:year" element={<ReportAnnual />} />
+          <Route
+            path="/reports/club/:clubId/:tournamentId"
+            element={
+              <RequireUser>
+                <ReportTeam />
               </RequireUser>
             }
           />

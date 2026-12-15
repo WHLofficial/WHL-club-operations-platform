@@ -4,7 +4,6 @@ import type {
   EventRow,
   InjuryRow,
   MatchRow,
-  StageRow,
   TeamRow,
   TournamentBundle,
 } from '../src/core/reports/types.ts';

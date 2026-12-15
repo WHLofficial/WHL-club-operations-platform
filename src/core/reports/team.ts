@@ -5,7 +5,6 @@ import {
   computeStandings,
   entryTeamIdMap,
   isFinished,
-  isGoalEvent,
   isMainStage,
   isRedEvent,
   isYellowEvent,

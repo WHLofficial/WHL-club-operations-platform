@@ -134,6 +134,28 @@
 
 ---
 
+## v6.90.0 · 数据报告中心：赛事收官 / 球队复盘 / 年度报告 + 站内信弹窗预留（2026-12-14，未上线）
+
+**缘起**：club 平台已能用 TOUR_DB 只读数据展示当前态榜单与赛季摘要，但没有「把一段范围的数据收拢成一份可读、可存档、可分享的报告」的能力。本版新增由 cron 自动生成的三类快照报告（赛事收官、球队赛季复盘、自然年年度报告）与统一「报告中心」，并落地站内信分层分级与弹窗通道的机制（本期默认不生效）。
+
+**裁决（用户已定）**：只做数据报告，成就系统暂不做；三类报告全做在 club 平台；自动生成（5 分钟 cron）；自然年口径、跨年赛事整赛事归末年（最后一场完赛时间）；球队复盘仅本队教练与 admin 可见；页面为主、长图为副产物；报告页只读（筛选/切换/展开，不做可调参评分）；pop-up 只预留机制，默认没有 high 模板。
+
+**交付**：
+- 迁移 `0098_report_snapshots.sql`：`report_snapshots`（kind/scope_key 唯一、fingerprint、generated_at、notified_at）+ `report_meta`（首启静默标记）；`tests/d1.ts` 迁移清单同步。
+- 契约 `src/contract/reports.ts`（三类 payload、列表项、详情、弹窗项）；`web/src/lib/api.ts` 只 re-export。
+- 纯函数 builder `src/core/reports/`：赛事收官（主赛/次级组/资格赛分层、淘汰赛/纯循环领奖台、两回合总比分+次回合点球、射手/助攻/纪律/之最/轮次趋势）、球队复盘（战绩/主客/近 5 场/球员/伤停/narrative）、年度报告（跨赛事按 playerId 合并、clubOfYear、coverage）。
+- 生成 tick `src/worker/reports/`（`runReportTick`，接在 `scheduledTick` 的 `runSettleTick` 之后）：只认 `archived` + 全部场次结束；指纹含全部事件字段（改判可重算）；首启静默回填（`report_meta.initialized`，首 tick 有错不落标记）；年度只生成上一年；失败按赛事隔离。
+- 路由 `src/worker/routes/reports.ts`：公开 `GET /api/reports`、`/api/reports/tournament/:id`、`/api/reports/annual/:year`（guard 限流+缓存）；私有 `GET /api/reports/mine`、`/api/reports/club/:clubId/:tournamentId`（教练本人/admin，no-store）；新增缓存 scope `reports`。
+- 站内信：`report` 类目（第 9 类）+ 三模板 `report_tournament_ready` / `report_team_ready` / `report_annual_ready`；`NotifyMeta.popup` 分级字段（缺省 normal）+ `templatesWithPopup`；`GET /api/notifications/popup` + `findPopupCandidate`（本期无 high 模板 → 恒 `{item:null}`）；通知行 payload 持久化 `href` 并透传到列表响应；`web/src/components/NotificationPopup.tsx` 挂在 Shell（恒不渲染）。
+- 前端 `web/src/pages/reports/`：报告中心（年度切换、三组卡片、登录后显示球队复盘组）、赛事/球队/年度三详情页（404/403/空态）；`web/src/lib/report-image.ts` 原生 canvas 1080×1920 长图（无第三方库）；TopBar 加「报告中心」入口。
+- 测试计划 `docs/test-plans/v6.90.0-data-report-center.md`；设计/实施计划 `docs/superpowers/{specs,plans}/2026-12-14-data-report-center*.md`（本地提交，不 push）。
+
+**验收（实测）**：见 CHANGELOG v6.90.0「Verified」。
+
+**待办**：未 push、未 deploy；上线前需对生产 apply 迁移 `0098`（顺序：迁移 → push → 部署 → 等下一 tick 静默回填 → 回读 `/api/reports`）。
+
+---
+
 ## v6.89.0 · 赛季跟随赛事系统：公开赛季状态 + 自动绑定本赛季赛事（2026-12-12，未上线）
 
 **缘起**：赛事系统（Tour）新增 0049 赛季归属后，Club 的赛季/赛事绑定仍要管理员手工逐条建；Tour 的每小时同步又需要 Club 提供「全部赛季状态」和「最新赛季绑定」。本次把 Club 定为赛季真源，Tour 跟随；Club 侧补齐机器可读的公开赛季端点、绑定校验和自动绑定入口。

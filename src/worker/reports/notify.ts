@@ -30,7 +30,7 @@ export async function queueAnnualBroadcast(
 ): Promise<boolean> {
   try {
     let userIds: number[] = [];
-    if (isOidc(env)) {
+    if (isOidc(env) && env.AUTH_DB) {
       const r = await env.AUTH_DB.prepare('SELECT DISTINCT account_id AS uid FROM team_binding LIMIT 1000').all<{ uid: number }>();
       userIds = r.results.map((x) => x.uid);
     } else {

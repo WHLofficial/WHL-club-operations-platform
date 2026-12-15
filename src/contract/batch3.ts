@@ -160,6 +160,8 @@ export interface NotificationItem {
   /** ref 三型（offer / player / shop_order）真源 = core/notify-meta.ts（写侧 notify.ts notificationRefOf、
    *  读侧 notifications.ts parseRef 共用同一共享源，非手抄） */
   ref: NotifyRef | null;
+  /** v6.90.0：worker 生成的完整落点（报告类通知）；老行/坏 payload 为 null */
+  href?: string | null;
   createdAt: string;
   readAt: string | null;
 }

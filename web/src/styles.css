@@ -10959,3 +10959,31 @@ button.sqc-pos:hover {
 .naming-offer-actions .btn {
   margin-left: 0;
 }
+
+/* v6.90.0 数据报告中心 */
+.report-page { max-width: 960px; margin: 0 auto; padding: 16px; }
+.report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.report-head h1 { margin: 0 0 4px; font-size: 24px; }
+.report-year { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.report-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
+.report-hero > div { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; }
+.report-hero strong { font-size: 20px; }
+.report-section { margin: 20px 0; }
+.report-section h2 { font-size: 17px; margin: 0 0 8px; }
+.report-numbers { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; padding: 0; margin: 0 0 8px; }
+.report-numbers b { font-size: 18px; }
+.report-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.report-table th, .report-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #e5e7eb); }
+.report-group { margin: 20px 0; }
+.report-group h2 { font-size: 18px; margin: 0 0 8px; }
+.report-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.report-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; text-decoration: none; color: inherit; }
+.report-card:hover { border-color: var(--accent, #2563eb); }
+.report-card-title { font-weight: 600; }
+.report-card-meta { font-size: 12px; opacity: 0.7; }
+.report-narrative { font-size: 15px; line-height: 1.7; }
+.report-foot { margin-top: 24px; font-size: 12px; line-height: 1.6; }
+.report-save { display: inline-flex; align-items: center; gap: 8px; }
+.notify-popup { position: fixed; right: 16px; bottom: 16px; z-index: 60; max-width: 320px; padding: 14px; border-radius: 12px; background: #0f172a; color: #f8fafc; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+.notify-popup p { margin: 0 0 10px; font-size: 14px; }
+.notify-popup-actions { display: flex; gap: 8px; }
