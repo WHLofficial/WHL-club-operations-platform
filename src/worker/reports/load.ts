@@ -56,33 +56,41 @@ export async function loadTournamentBundle(env: Env, tournamentId: number): Prom
     groupId: e.group_id,
   }));
 
-  const matchRows = await env.TOUR_DB.prepare(
-    `SELECT id, stage_id, round, slot, leg, status, home_entry_id, away_entry_id, winner_entry_id,
-            score_home, score_away, pen_home, pen_away, walkover_side, note, finished_at, created_at
-     FROM match WHERE tournament_id = ?`,
-  )
-    .bind(tournamentId)
-    .all<{
-      id: number;
-      stage_id: number;
-      round: number | null;
-      slot: number | null;
-      leg: number | null;
-      status: string;
-      home_entry_id: number | null;
-      away_entry_id: number | null;
-      winner_entry_id: number | null;
-      score_home: number | null;
-      score_away: number | null;
-      pen_home: number | null;
-      pen_away: number | null;
-      walkover_side: string | null;
-      note: string | null;
-      finished_at: string | null;
-      created_at: string | null;
-    }>();
-  const matches: MatchRow[] = matchRows.results
-    // 跨库拼装需要稳定的 stage 归属：tournament_id 过滤后仍可能有脏行（round/slot 空），按 0 兜底不丢场次
+  // 线上 whl 库的 match 没有 tournament_id 列：赛事归属经 stage_id → stage.tournament_id，
+  // 所以按本赛事已加载的 stage 切片查（D1 绑定参数上限 100，与上面 IN 列表同口径）
+  const stageIds = stages.map((s) => s.id);
+  type RawMatch = {
+    id: number;
+    stage_id: number;
+    round: number | null;
+    slot: number | null;
+    leg: number | null;
+    status: string;
+    home_entry_id: number | null;
+    away_entry_id: number | null;
+    winner_entry_id: number | null;
+    score_home: number | null;
+    score_away: number | null;
+    pen_home: number | null;
+    pen_away: number | null;
+    walkover_side: string | null;
+    note: string | null;
+    finished_at: string | null;
+    created_at: string | null;
+  };
+  const matchRows: RawMatch[] = [];
+  for (const chunk of slices(stageIds, ID_CHUNK)) {
+    const r = await env.TOUR_DB.prepare(
+      `SELECT id, stage_id, round, slot, leg, status, home_entry_id, away_entry_id, winner_entry_id,
+              score_home, score_away, pen_home, pen_away, walkover_side, note, finished_at, created_at
+       FROM match WHERE stage_id IN (${chunk.map(() => '?').join(', ')})`,
+    )
+      .bind(...chunk)
+      .all<RawMatch>();
+    matchRows.push(...r.results);
+  }
+  const matches: MatchRow[] = matchRows
+    // 跨库拼装需要稳定的 stage 归属：脏行（round/slot 空）按 0 兜底不丢场次
     .map((m) => ({
       id: m.id,
       stageId: m.stage_id,
@@ -168,7 +176,6 @@ export async function loadTournamentBundle(env: Env, tournamentId: number): Prom
   }
 
   // 伤停（injury + injury_miss）：按本赛事阶段的场次范围化，只统计在本赛事缺阵的场数
-  const stageIds = stages.map((s) => s.id);
   const injuries: InjuryRow[] = [];
   for (const chunk of slices(stageIds, ID_CHUNK)) {
     const r = await env.TOUR_DB.prepare(

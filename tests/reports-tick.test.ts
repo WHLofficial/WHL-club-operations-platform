@@ -11,8 +11,9 @@ const TOUR_SCHEMA = `
   CREATE TABLE entry (id INTEGER PRIMARY KEY, tournament_id INTEGER, team_id INTEGER, seed INTEGER, group_id INTEGER);
   CREATE TABLE team (id INTEGER PRIMARY KEY, name TEXT);
   CREATE TABLE player (id INTEGER PRIMARY KEY, name TEXT);
+  -- 与线上 whl 库同形：match 没有 tournament_id 列，赛事归属经 stage_id → stage.tournament_id
   CREATE TABLE match (
-    id INTEGER PRIMARY KEY, tournament_id INTEGER, stage_id INTEGER, round INTEGER, slot INTEGER, leg INTEGER,
+    id INTEGER PRIMARY KEY, stage_id INTEGER, round INTEGER, slot INTEGER, leg INTEGER,
     home_entry_id INTEGER, away_entry_id INTEGER, winner_entry_id INTEGER,
     score_home INTEGER, score_away INTEGER, pen_home INTEGER, pen_away INTEGER,
     walkover_side TEXT, note TEXT, status TEXT DEFAULT 'finished', finished_at TEXT, created_at TEXT
@@ -71,9 +72,9 @@ function seedWorld(fx: Fx): void {
     INSERT INTO team (id, name) VALUES (1, '甲'), (2, '乙'), (3, '丙');
     INSERT INTO entry (id, tournament_id, team_id, seed, group_id) VALUES (1, 1, 1, 1, NULL), (2, 1, 2, 2, NULL), (3, 1, 3, 3, NULL);
     INSERT INTO player (id, name) VALUES (10, '甲锋'), (20, '丙锋');
-    INSERT INTO match (id, tournament_id, stage_id, round, slot, leg, home_entry_id, away_entry_id, winner_entry_id, score_home, score_away, status, finished_at, created_at) VALUES
-      (1, 1, 1, 1, 1, 0, 1, 2, 1, 2, 0, 'finished', '2026-06-01T10:00:00Z', '2026-05-02T00:00:00Z'),
-      (2, 1, 1, 2, 1, 0, 1, 3, 1, 1, 0, 'finished', '2026-06-05T10:00:00Z', '2026-05-02T00:00:00Z');
+    INSERT INTO match (id, stage_id, round, slot, leg, home_entry_id, away_entry_id, winner_entry_id, score_home, score_away, status, finished_at, created_at) VALUES
+      (1, 1, 1, 1, 0, 1, 2, 1, 2, 0, 'finished', '2026-06-01T10:00:00Z', '2026-05-02T00:00:00Z'),
+      (2, 1, 2, 1, 0, 1, 3, 1, 1, 0, 'finished', '2026-06-05T10:00:00Z', '2026-05-02T00:00:00Z');
     INSERT INTO match_event (id, match_id, entry_id, player_id, assist_player_id, type, minute) VALUES
       (1, 1, 1, 10, NULL, 'goal', 10),
       (2, 1, 1, 10, NULL, 'goal', 20),
@@ -252,8 +253,8 @@ describe('RT-12 伤停按本赛事范围加载', () => {
     const fx = freshEnv();
     seedWorld(fx);
     fx.tour.exec(`
-      INSERT INTO match (id, tournament_id, stage_id, round, slot, leg, home_entry_id, away_entry_id, winner_entry_id, score_home, score_away, status, finished_at, created_at) VALUES
-        (99, 2, 9, 1, 1, NULL, 1, 2, 1, 1, 0, 'finished', '2026-06-01T10:00:00Z', '2026-05-02T00:00:00Z');
+      INSERT INTO match (id, stage_id, round, slot, leg, home_entry_id, away_entry_id, winner_entry_id, score_home, score_away, status, finished_at, created_at) VALUES
+        (99, 9, 1, 1, NULL, 1, 2, 1, 1, 0, 'finished', '2026-06-01T10:00:00Z', '2026-05-02T00:00:00Z');
       INSERT INTO injury (id, team_id, player_id, injury_name) VALUES
         (1, 1, 10, '拉伤'), (2, 1, 10, '感冒'), (3, 2, 20, '扭伤');
       INSERT INTO injury_miss (id, injury_id, match_id) VALUES
